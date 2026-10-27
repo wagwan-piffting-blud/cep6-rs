@@ -23,6 +23,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         build-essential ca-certificates curl wget file pkg-config \
         libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev \
         xdg-utils \
+        gstreamer1.0-plugins-base gstreamer1.0-plugins-good patchelf \
     && rm -rf /var/lib/apt/lists/*
 
 RUN curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
@@ -45,6 +46,12 @@ COPY ceps-rs ceps-rs
 ENV TAURI_EXTRA="--config tauri.voiceless.json"
 
 FROM src-${FLAVOR} AS build
+# --build-arg TAURI_FLAGS=--verbose shows linuxdeploy's own output on failure
+ARG TAURI_FLAGS=""
+# Speak plays through WebKit's <audio>, which is GStreamer; the AppImage
+# carries the plugins above (bundleMediaFramework in tauri.conf.json), or
+# WebKit finds no autoaudiosink and its web process crashes. The gstreamer
+# linuxdeploy plugin needs patchelf.
 # linuxdeploy is itself an AppImage, and a container has no FUSE to mount it;
 # its strip is too old for current toolchains' sections, hence NO_STRIP. The
 # bundle folder goes first: /target is a cache shared by both flavors, and a
@@ -56,7 +63,7 @@ RUN --mount=type=cache,target=/root/.cargo/registry \
     --mount=type=cache,target=/target \
     cd ceps-rs/gui \
     && rm -rf /target/release/bundle \
-    && cargo tauri build --bundles deb,appimage $TAURI_EXTRA \
+    && cargo tauri build --bundles deb,appimage $TAURI_EXTRA $TAURI_FLAGS \
     && mkdir /out \
     && cp /target/release/bundle/deb/*.deb /target/release/bundle/appimage/*.AppImage /out/
 
