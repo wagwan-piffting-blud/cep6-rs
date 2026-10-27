@@ -41,6 +41,7 @@ Cepstral's own, sample for sample.
    | `cep6-windows-x86.exe` | 32-bit Windows |
    | `cep6-macos-universal` | macOS 11+, Apple silicon and Intel (signed and notarized) |
    | `cep6-linux-amd64` | 64-bit Linux PC, server, Docker, WSL |
+   | `cep6-linux-x86` | 32-bit x86 Linux, Pentium 4 or newer |
    | `cep6-linux-arm64` | 64-bit Raspberry Pi OS: Pi 3/4/5, Zero 2 W |
    | `cep6-linux-armv7` | 32-bit Raspberry Pi OS on Pi 2/3/4 |
    | `cep6-linux-armv6` | Pi 1 and Pi Zero / Zero W |
@@ -351,7 +352,7 @@ Release builds:
 
 | Script | Builds |
 |---|---|
-| `build_targets.ps1` (Windows, PowerShell) | the CLI for all seven targets into `dist/`: Windows x64/x86 and the four Linux targets from this machine (static CRT, musl linked with Rust's own `rust-lld`, no cross toolchain needed), macOS by running `build_macos.sh` on the Mac over SSH. `-NoMac`, `-Only <target>`. `-Check` renders all four voices (from the repo's parent folder), markup and prosody through every binary (Linux under WSL and `qemu-user`, both macOS slices on the Mac) and demands each output's SHA256 equal `windows-amd64`'s; `-NoBuild -Check` checks what is already in `dist/` |
+| `build_targets.ps1` (Windows, PowerShell) | the CLI for all eight targets into `dist/`: Windows x64/x86 and the five Linux targets from this machine (static CRT, musl linked with Rust's own `rust-lld`, no cross toolchain needed), macOS by running `build_macos.sh` on the Mac over SSH. `-NoMac`, `-Only <target>`. `-Check` renders all four voices (from the repo's parent folder), markup and prosody through every binary (Linux under WSL and `qemu-user`, both macOS slices on the Mac) and demands each output's SHA256 equal `windows-amd64`'s; `-NoBuild -Check` checks what is already in `dist/` |
 | `build_macos.sh` (on a Mac) | the universal macOS CLI, signed and notarized; signing identity and notary key are stored at its top |
 | `gui/build_targets.ps1` | every GUI installer: Windows locally, Linux in Docker (x64 locally, arm64 on a Pi), macOS over SSH. `-Flavor full\|voiceless\|both`, `-Only <target>` |
 | `gui/build_macos.sh` (on a Mac) | the GUI `.app` and `.dmg`, signed and notarized; `VOICELESS=1` for the voiceless one |
