@@ -272,15 +272,26 @@ pub struct Phone {
     /// An explicit duration in seconds, the segment `duration` feature. Only
     /// the silence `<break>` inserts carries one; its unit is stretched to fit.
     pub dur: Option<f32>,
+    /// A word with no phones follows this one's word inside the same phrase:
+    /// `º`, `°`, a punctuation word with an empty entry. It has no segments
+    /// but it is still the phrase's last word, so this one's `word_break` is 1
+    /// and not the phrase break, though the pause comes next.
+    pub held: bool,
 }
 
 impl Phone {
     pub fn new(phone: &str, stress: u8) -> Phone {
-        Phone { phone: phone.to_string(), stress, word: None, word_id: 0, syl_end: None, dur: None }
+        Phone {
+            phone: phone.to_string(), stress, word: None, word_id: 0, syl_end: None, dur: None,
+            held: false,
+        }
     }
 
     pub fn pause() -> Phone {
-        Phone { phone: "pau".into(), stress: 0, word: None, word_id: 0, syl_end: Some(true), dur: None }
+        Phone {
+            phone: "pau".into(), stress: 0, word: None, word_id: 0, syl_end: Some(true), dur: None,
+            held: false,
+        }
     }
 
     pub fn is_pause(&self) -> bool {

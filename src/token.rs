@@ -116,6 +116,18 @@ pub fn tokenize(text: &str) -> Vec<Tok> {
 /// `fo<break/>x` is the tokens "fo" and "x", and whitespace before a tag is
 /// the end of one chunk rather than part of the next token's.
 pub fn tokenize_split(text: &str, splits: &[usize]) -> (Vec<Tok>, Vec<usize>) {
+    tokenize_split_with(text, splits, PREPUNCT, POSTPUNCT, &|c: char| c.is_whitespace())
+}
+
+/// The same tokenizer with a language's own `text_prepunctuation`,
+/// `text_postpunctuation` and `text_whitespace`.
+pub fn tokenize_split_with(
+    text: &str,
+    splits: &[usize],
+    prepunct: &str,
+    postpunct: &str,
+    is_ws: &dyn Fn(char) -> bool,
+) -> (Vec<Tok>, Vec<usize>) {
     let split = |i: usize| splits.binary_search(&i).is_ok();
     let ch: Vec<char> = text.chars().collect();
     let mut out: Vec<Tok> = Vec::new();
@@ -123,7 +135,7 @@ pub fn tokenize_split(text: &str, splits: &[usize]) -> (Vec<Tok>, Vec<usize>) {
     let mut i = 0usize;
     while i < ch.len() {
         let mut ws = String::new();
-        while i < ch.len() && ch[i].is_whitespace() {
+        while i < ch.len() && is_ws(ch[i]) {
             if split(i) {
                 ws.clear();
             }
@@ -138,12 +150,12 @@ pub fn tokenize_split(text: &str, splits: &[usize]) -> (Vec<Tok>, Vec<usize>) {
         }
         starts.push(i);
         let mut pre = String::new();
-        while i < ch.len() && PREPUNCT.contains(ch[i]) {
+        while i < ch.len() && prepunct.contains(ch[i]) {
             pre.push(ch[i]);
             i += 1;
         }
         let mut name = String::new();
-        while i < ch.len() && !ch[i].is_whitespace() && !(split(i) && !name.is_empty()) {
+        while i < ch.len() && !is_ws(ch[i]) && !(split(i) && !name.is_empty()) {
             name.push(ch[i]);
             i += 1;
         }
@@ -151,7 +163,7 @@ pub fn tokenize_split(text: &str, splits: &[usize]) -> (Vec<Tok>, Vec<usize>) {
         let mut punc = String::new();
         while name.chars().count() > 1 {
             let c = name.chars().next_back().unwrap();
-            if !POSTPUNCT.contains(c) {
+            if !postpunct.contains(c) {
                 break;
             }
             name.pop();

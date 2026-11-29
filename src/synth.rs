@@ -71,6 +71,7 @@ pub const GAIN_UNITY: i32 = 0x8000;
 /// before the residual is added (@0x2757e).
 const COEFF_SHIFT: u32 = 14;
 
+#[derive(Clone)]
 pub struct LpcState {
     /// y[-order ..= y[-1]] as the filter keeps them: full int32, carried across
     /// frames and across units.

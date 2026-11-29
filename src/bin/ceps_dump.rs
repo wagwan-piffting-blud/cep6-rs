@@ -1156,9 +1156,16 @@ z={z:>7.3}  -> {:.4} s", ceps::cart::segment_duration(z, st, 1.0)),
             } else {
                 ceps::DigitStyle::Cardinal
             };
+            let spanish = match a.iter().position(|x| x == "--lang").and_then(|i| a.get(i + 1)) {
+                Some(l) => l == "es",
+                None => ceps::es::voice_is_spanish(&voice_dir),
+            };
+            if spanish && marked.is_some() {
+                println!("markup: the Spanish front end ignores it; text only");
+            }
             // Cepstral's own data when it is available; the festival packs are
             // a fallback, and a visibly different one
-            let cep = if a.iter().any(|x| x == "--festival") {
+            let cep = if spanish || a.iter().any(|x| x == "--festival") {
                 None
             } else {
                 load_pack("CEPS_CEPLEX", "ceplex.bin", EMBEDDED_CEPLEX)
@@ -1168,7 +1175,7 @@ z={z:>7.3}  -> {:.4} s", ceps::cart::segment_duration(z, st, 1.0)),
             // They are built from a festival install, not from Cepstral's, so
             // loading them eagerly would make cmulex.bin a hard requirement for
             // anyone who just wants to run a voice they already own.
-            let fest = if cep.is_some() {
+            let fest = if cep.is_some() || spanish {
                 None
             } else {
                 let lexpath = std::env::var("CEPS_LEXICON")
@@ -1195,7 +1202,7 @@ z={z:>7.3}  -> {:.4} s", ceps::cart::segment_duration(z, st, 1.0)),
             // every other platform while `file` -- which did use load_pack --
             // tagged normally. Homographs were the only visible symptom, which
             // is why it survived a bit-exactness check on the Pi.
-            let pos = if a.iter().any(|x| x == "--no-pos") {
+            let pos = if spanish || a.iter().any(|x| x == "--no-pos") {
                 None
             } else {
                 load_pack("CEPS_POS", "pos.bin", EMBEDDED_POS)
@@ -1203,6 +1210,11 @@ z={z:>7.3}  -> {:.4} s", ceps::cart::segment_duration(z, st, 1.0)),
             };
             let mut ctls = Vec::new();
             let (seq, guessed, missing) = match &cep {
+                _ if spanish => {
+                    println!("front end: Spanish (ceplex_es lexicon + rewrite rules)");
+                    let (s, g, mi) = ceps::es::text_to_phones(text);
+                    (s, g.into_iter().map(|w| (w, ceps::lex::Source::Lts)).collect(), mi)
+                }
                 Some(c) => {
                     println!("lexicon: Cepstral, {} entries, {} LTS nodes",
                              c.len(), c.nodes());
@@ -1247,7 +1259,7 @@ z={z:>7.3}  -> {:.4} s", ceps::cart::segment_duration(z, st, 1.0)),
             }
             let real = seq.iter().filter(|p| !p.is_pause()).count();
             println!("phones:  {real} ({} pauses) from {}", seq.len() - real,
-                     if cep.is_some() { "Cepstral's own data" } else { "the festival packs" });
+                     if cep.is_some() || spanish { "Cepstral's own data" } else { "the festival packs" });
             if real == 0 {
                 eprintln!("nothing to say");
                 std::process::exit(1);
@@ -1316,6 +1328,24 @@ z={z:>7.3}  -> {:.4} s", ceps::cart::segment_duration(z, st, 1.0)),
             ceps::speak::apply_volume(&mut pcm, volume);
             let units: usize = said.iter().map(|s| s.units.len()).sum();
             let pieces: usize = said.iter().map(|s| s.pieces.len()).sum();
+            if a.iter().any(|x| x == "--units") {
+                // each unit's first sample, assuming whole units at one period
+                // per frame; an utterance's own length is the authority
+                let mut at = 0usize;
+                for (k, s) in said.iter().enumerate() {
+                    let mut u_at = at;
+                    let row: Vec<String> = s.units.iter().zip(&s.names).map(|(&u, n)| {
+                        let un = v.unit(u);
+                        let len: usize = (un.start..un.end).map(|f| v.frame_size(f as usize)).sum();
+                        let cell = format!("{n}#{u}@{u_at}");
+                        u_at += len;
+                        cell
+                    }).collect();
+                    println!("UTT {k} @{at} len {} pieces {:?}: {}", s.pcm.len(), s.pieces,
+                             row.join(" "));
+                    at += s.pcm.len();
+                }
+            }
             let secs = pcm.len() as f64 / v.sps as f64;
             println!("select: {units} units in {sel_dt:.1?}, {} utterances, {pieces} pieces",
                      said.len());
@@ -1324,6 +1354,163 @@ z={z:>7.3}  -> {:.4} s", ceps::cart::segment_duration(z, st, 1.0)),
                      secs / (sel_dt + t2.elapsed()).as_secs_f64());
             let wrote = write_out(outp, &pcm, v.sps);
             println!("wrote {wrote}");
+        }
+        "ufeats" => {
+            // ufeats <u0,u1,...>: the stored target-feature vector of each unit
+            let unp = v.unit_name_params().expect("unit_name_params");
+            let tc = ceps::TargetCost::parse(v.image(), unp).expect("target_cost");
+            let units: Vec<usize> = a[3].split(',').filter_map(|s| s.parse().ok()).collect();
+            for (k, f) in tc.features.iter().enumerate() {
+                let row: Vec<String> = units.iter().map(|&u| format!("{:>4}", v.unit_feats(u)[k])).collect();
+                println!("{k:2} {f:<46} {}", row.join(""));
+            }
+        }
+        "tvec" => {
+            // tvec "<text>" <u0,u1,...>: our target vector at each position of a
+            // one-utterance text beside the stored features of the units given
+            // (the engine's, from recover-all), flagging columns that differ
+            let seq = if ceps::es::voice_is_spanish(&voice_dir) {
+                ceps::es::text_to_phones(&a[3]).0
+            } else {
+                let cep = load_pack("CEPS_CEPLEX", "ceplex.bin", EMBEDDED_CEPLEX)
+                    .and_then(|(b, _)| ceps::CepLex::from_bytes(b))
+                    .expect("ceplex pack");
+                ceps::text_to_phones_cepstral(&cep, &a[3], ceps::DigitStyle::Cardinal).0
+            };
+            // with no unit list, print the whole vector at each position
+            let units: Vec<usize> = a.get(4).map_or_else(Vec::new, |s| {
+                s.split(',').filter_map(|s| s.parse().ok()).collect()
+            });
+            let unp = v.unit_name_params().expect("unit_name_params");
+            let nr = ceps::NameRules::parse(v.image(), unp);
+            let tc = ceps::TargetCost::parse(v.image(), unp).expect("target_cost");
+            let table = ceps::PhoneTable::learn(&v, &tc);
+            let tf = ceps::build_targets(&v, &table, &nr, &tc, &seq);
+            let mut env = vec![0.0f32; tc.num_slots()];
+            for (i, ph) in seq.iter().enumerate() {
+                let Some(&u) = units.get(i) else {
+                    if units.is_empty() {
+                        println!("[{i}] {:<4} {:?}", ph.phone, tf[i]);
+                        continue;
+                    }
+                    break;
+                };
+                let feats = v.unit_feats(u);
+                let cost = tc.score(&mut env, &tf[i], feats);
+                println!("[{i}] {} (stress {}, syl_end {:?}) unit {u} cost {cost}",
+                         ph.phone, ph.stress, ph.syl_end);
+                for (k, f) in tc.features.iter().enumerate() {
+                    let (t, c) = (tf[i][k], feats[k] as i32);
+                    if t != c {
+                        println!("    {k:2} {f:<46} ours {t:<4} unit {c}");
+                    }
+                }
+            }
+        }
+        "recover-all" => {
+            // recover-all <ref.wav>: the engine's whole unit sequence, one unit
+            // at a time, each the database unit that reproduces the next stretch
+            // of ref exactly. A new streamed piece is tried when carrying the
+            // filter's scratch buffer over finds nothing.
+            let (r, _) = ceps::wav::read(&a[3]).expect("ref wav");
+            let emit = |st: &mut ceps::LpcState, u: usize| {
+                let un = v.unit(u);
+                for f in un.start..un.end {
+                    st.emit_period(&v, f as usize, v.frame_size(f as usize), ceps::GAIN_UNITY);
+                }
+            };
+            let mut st = ceps::LpcState::new(&v);
+            st.new_piece();
+            let mut seq: Vec<String> = Vec::new();
+            let mut pieces = vec![0usize];
+            'outer: while st.out.len() < r.len() {
+                let at = st.out.len();
+                for fresh in [false, true] {
+                    let mut found = None;
+                    for u in 0..v.num_units {
+                        let mut s2 = st.clone();
+                        if fresh {
+                            s2.new_piece();
+                        }
+                        emit(&mut s2, u);
+                        let got = &s2.out[at..];
+                        if !got.is_empty() && r.len() >= s2.out.len() && got == &r[at..s2.out.len()] {
+                            found = Some((u, s2));
+                            break;
+                        }
+                    }
+                    if let Some((u, s2)) = found {
+                        if fresh {
+                            pieces.push(0);
+                        }
+                        *pieces.last_mut().unwrap() += 1;
+                        st = s2;
+                        seq.push(format!("{}#{u}", v.types[v.unit(u).type_id as usize].name));
+                        continue 'outer;
+                    }
+                }
+                println!("stuck at sample {at} after {} units", seq.len());
+                break;
+            }
+            println!("units:  {}", seq.join(" "));
+            println!("types:  {}", seq.iter().map(|s| s.split('#').next().unwrap())
+                .collect::<Vec<_>>().join(" "));
+            println!("pieces: {:?}", pieces);
+        }
+        "recover" => {
+            // recover <ref.wav> <u0,u1,...>: which database unit comes next in
+            // ref, given a prefix of units already known to reproduce it
+            let (r, _) = ceps::wav::read(&a[3]).expect("ref wav");
+            let prefix: Vec<usize> = a[4].split(',').filter_map(|s| s.parse().ok()).collect();
+            let emit = |st: &mut ceps::LpcState, u: usize| {
+                let un = v.unit(u);
+                for f in un.start..un.end {
+                    st.emit_period(&v, f as usize, v.frame_size(f as usize), ceps::GAIN_UNITY);
+                }
+            };
+            let mut st = ceps::LpcState::new(&v);
+            st.new_piece();
+            for &u in &prefix {
+                emit(&mut st, u);
+            }
+            let at = st.out.len();
+            let pre_ok = r.len() >= at && r[..at] == st.out[..];
+            println!("prefix {} units, {at} samples, {}", prefix.len(),
+                     if pre_ok { "matches ref" } else { "DOES NOT match ref" });
+            for (label, fresh) in [("same piece", false), ("new piece", true)] {
+                let mut best: Vec<(usize, usize, usize)> = Vec::new();
+                for u in 0..v.num_units {
+                    let mut s2 = st.clone();
+                    if fresh {
+                        s2.new_piece();
+                    }
+                    emit(&mut s2, u);
+                    let got = &s2.out[at..];
+                    let n = got.iter().zip(r.get(at..).unwrap_or(&[]))
+                        .take_while(|(x, y)| x == y).count();
+                    best.push((n, got.len(), u));
+                }
+                best.sort_by(|x, y| y.0.cmp(&x.0));
+                println!("{label}:");
+                for (n, len, u) in best.iter().take(5) {
+                    let ty = &v.types[v.unit(*u).type_id as usize].name;
+                    println!("  unit {u:<6} {ty:<10} {n}/{len} samples{}",
+                             if n == len { "  EXACT" } else { "" });
+                }
+            }
+        }
+        "es-lts" => {
+            // each ceplex_es rewrite pass for each word, and what lookup found
+            const PASSES: [&str; 6] = ["downcase", "base", "syl", "stress", "weakv", "postlts"];
+            for w in &a[3..] {
+                println!("{w}");
+                if let Some(p) = ceps::es::lookup(w, None) {
+                    println!("  {:<9} {}", "lexicon", p.join(" "));
+                }
+                for (name, out) in PASSES.iter().zip(ceps::es::lts_passes(w)) {
+                    println!("  {name:<9} {}", out.join(" "));
+                }
+            }
         }
         "lex" => {
             let lexpath = std::env::var("CEPS_LEXICON")

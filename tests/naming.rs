@@ -242,6 +242,7 @@ fn worded(spec: &[(&str, u8, &str)]) -> Vec<Phone> {
                 word_id: id,
                 syl_end: None,
                 dur: None,
+                held: false,
             }
         })
         .collect()

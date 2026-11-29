@@ -59,17 +59,11 @@ fn tagged_lookups_match_the_engine() {
         }
     }
     assert!(checked > 45, "only {checked} rows checked");
-    // One known exception, and it is our packing rather than the rule.
-    // "protest" has two `v` entries; the engine's binary search lands on the
-    // second and ours on the first, because `_out/pack_ceplex.py` re-sorts each
-    // word's block by part-of-speech character while the DLL keeps the order its
-    // own build emitted. Reproducing it would mean repacking the lexicon in the
-    // DLL's index order, which would also move the untagged `'0'` fallback that
-    // the bit-exact synthesis tests depend on. Left as it is, deliberately.
-    let expected: Vec<&str> = vec!["protest/vbp"];
-    let got: Vec<&str> = bad.iter().map(|s| s.split(':').next().unwrap()).collect();
-    assert_eq!(got, expected,
-               "{} of {checked} tagged lookups differ: {}", bad.len(), bad.join(" | "));
+    // "protest" has two `v` entries and the engine says the second for `vbp`.
+    // That used to be the one exception, when the pack held the lexicon
+    // re-sorted; with the DLL's own compressed data the lookup is swift.dll's
+    // binary search over it, and lands where the engine does.
+    assert!(bad.is_empty(), "{} of {checked} tagged lookups differ: {}", bad.len(), bad.join(" | "));
 }
 
 /// The tag's first character is the key, so the whole `nn`/`nns` and

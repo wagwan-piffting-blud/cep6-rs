@@ -137,6 +137,7 @@ impl Lts {
                     word_id: 0,
                     syl_end: None,
                     dur: None,
+                    held: false,
                 });
             }
         }

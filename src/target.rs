@@ -44,15 +44,14 @@ const MIN_PAIR_SAMPLES: usize = 8;
 const FINAL_PRE_PAUSE: i32 = 2;
 const BREAK_PRE_PAUSE: i32 = 6;
 
-/// `lisp_finalityp` for the phrase's coda: every phone from the last vowel on,
-/// except the last one, which takes `FINAL_PRE_PAUSE`.
+/// `lisp_finalityp` "FS": in the phrase's last syllable, a phone whose name
+/// starts with a vowel letter, or `n m ng l r` in the coda (helper @0x10b50).
 ///
-/// Read off the engine's own `ffeature_int` calls, captured by `_out/run_cost.py`.
-/// "…the outage." ends `aw1 t ih0 jh` and scores `0 0 1 2`; "…normally." ends
-/// `l i0` and scores `0 2`; "…emergency." ends `n s i0` and scores `0 0 2`. So
-/// the level is not "one phone before the end" -- it starts at the final vowel,
-/// which is why finality-1 units slightly outnumber finality-2 units (6% against
-/// 5% in Allison) even though only one phone per phrase can take the 2.
+/// An earlier model fitted to captures -- 1 for every phone from the phrase's
+/// last vowel on -- agrees on "…the outage." (`aw1 t ih0 jh`, `0 0 1 2`) but
+/// gives 1 to obstruent codas: wrong for "She helped.", "He asked.", "We left."
+/// against the engine under Wine, and for Spanish `rr e1 xi`, where `xi` is a
+/// vowel to the phoneset but not to this test.
 const FINAL_APPROACHING: i32 = 1;
 
 /// `lisp_phone_break` on a pause itself. The engine reports `p.lisp_phone_break`
@@ -138,6 +137,70 @@ enum Slot {
     PrevSylBreak,
     DurMs,
     ZDurNorm,
+    /// One of swift.dll's phoneset tests, on this phone or (`p.`/`n.`) a
+    /// neighbour: the offset is -1, 0 or 1.
+    Rule(Rule, i8),
+}
+
+/// The `lisp_*` features that are plain phoneset tests, ported from swift.dll
+/// rather than learned from the unit database. Learning them recovers the
+/// common phone pairs and misses rare ones: `s` before `jh` ("fox jumps") has
+/// `lisp_fric_affric` 0 in the database and the engine's 23, which moved the
+/// search's beam enough to change a streamed piece boundary.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Rule {
+    /// @0x10480: `vc` is `+`.
+    Vowel,
+    /// @0x104f0, @0x105d0, @0x10640: `ctype` is `s`, `a`, `ap`.
+    CtypeStop,
+    CtypeAffr,
+    CtypeAppr,
+    /// @0x11c50: `cplace` b l a p la r v g as 1..8, anything else 0.
+    Cplace,
+    /// @0x11160: a stop with the next phone's `cplace`.
+    IdentCplace,
+    /// @0x113d0: the previous phone is `er`.
+    PrevEr,
+    /// @0x11540, @0x115a0, @0x11600: the neighbour's `phone_id` when it is a
+    /// nasal (`ctype` n) or an approximant.
+    PrevNasal,
+    NextNasal,
+    PrevAppr,
+    /// @0x11830: `phone_id` 51 (`l`) followed by 54 (`j`).
+    PalLat,
+    /// @0x11900: an approximant's `lisp_finalityp`.
+    ApprFinality,
+    /// @0x11ea0: an approximant's own `phone_id`.
+    ApprMatch,
+    /// @0x11b40: a fricative before a fricative or an affricate takes the
+    /// next phone's `phone_id`.
+    FricAffric,
+}
+
+fn rule_of(name: &str) -> Option<Slot> {
+    let (off, base) = match name.split_at(name.len().min(2)) {
+        ("p.", b) => (-1, b),
+        ("n.", b) => (1, b),
+        _ => (0, name),
+    };
+    let r = match base {
+        "lisp_vowel" => Rule::Vowel,
+        "lisp_ctype_stop" => Rule::CtypeStop,
+        "lisp_ctype_affr" => Rule::CtypeAffr,
+        "lisp_ctype_appr" => Rule::CtypeAppr,
+        "lisp_cplace" => Rule::Cplace,
+        "lisp_ident_cplace" => Rule::IdentCplace,
+        "lisp_prev_er" => Rule::PrevEr,
+        "lisp_prev_nasal" => Rule::PrevNasal,
+        "lisp_next_nasal" => Rule::NextNasal,
+        "lisp_prev_appr" => Rule::PrevAppr,
+        "lisp_pal_lat" => Rule::PalLat,
+        "lisp_appr_finality" => Rule::ApprFinality,
+        "lisp_appr_match" => Rule::ApprMatch,
+        "lisp_fric_affric" => Rule::FricAffric,
+        _ => return None,
+    };
+    Some(Slot::Rule(r, off))
 }
 
 /// Whether this build computes `name` directly. A `false` is not automatically
@@ -181,7 +244,7 @@ fn slot_of(name: &str) -> Option<Slot> {
         "R:SylStructure.parent.R:Syllable.p.syl_break" => Slot::PrevSylBreak,
         "lisp_durms" => Slot::DurMs,
         "lisp_zscoredur_norm" => Slot::ZDurNorm,
-        _ => return None,
+        _ => return rule_of(name),
     })
 }
 
@@ -598,7 +661,10 @@ pub fn plan(_rules: &NameRules, phones: &[Phone]) -> Vec<Pos> {
         for i in a..b {
             pos[i].syl_onsetsize = onset;
             pos[i].syl_codasize = coda;
-            pos[i].in_onset = first_vowel.is_some_and(|v| i < v);
+            // `seg_onsetcoda` @0xff30: onset while any later phone of the
+            // syllable is `vc` +. A two-vowel syllable (Spanish `xi e1`) has its
+            // first vowel in the onset.
+            pos[i].in_onset = (i + 1..b).any(|k| crate::phoneset::is_vowel(&phones[k].phone));
         }
     }
 
@@ -609,6 +675,9 @@ pub fn plan(_rules: &NameRules, phones: &[Phone]) -> Vec<Pos> {
         let last = b - 1;
         if pos[last].is_pause || !pos[last].word_final {
             return 0;
+        }
+        if phones[last].held {
+            return 1;
         }
         match phones.get(last + 1) {
             Some(p) if p.phone == "pau" => {
@@ -772,31 +841,6 @@ pub fn build(
         }
     }
 
-    // For each phone, the index of the last vowel in its phrase. `lisp_finalityp`
-    // takes 1 from there up to the phone before the pause, which takes 2.
-    let mut last_vowel = vec![usize::MAX; n];
-    {
-        let mut i = 0usize;
-        while i < n {
-            if phones[i].phone == "pau" {
-                i += 1;
-                continue;
-            }
-            let start = i;
-            while i < n && phones[i].phone != "pau" {
-                i += 1;
-            }
-            let lv = (start..i)
-                .rev()
-                .find(|&k| crate::phoneset::is_vowel(&phones[k].phone));
-            if let Some(lv) = lv {
-                for k in start..i {
-                    last_vowel[k] = lv;
-                }
-            }
-        }
-    }
-
     // Only Swift 4 and 5 ask for durations, and only they pay for the tree walk.
     let dur = tc
         .features
@@ -806,6 +850,71 @@ pub fn build(
         .flatten()
         .map(|m| m.predict(phones, &pos, &syl_stress));
 
+    // `lisp_finalityp` @0x10c40 through its helper @0x10b50: only a syllable
+    // whose `syl_break` is 2, 3 or 4 counts. There "FP" (2) is the phone before
+    // a pause, and "FS" (1) a phone whose name starts with a vowel letter -- the
+    // name, so Spanish `xi` is not one -- or `n m ng l r` in the coda.
+    let fin: Vec<i32> = (0..n)
+        .map(|i| {
+            let name = phones[i].phone.as_str();
+            let phrase_final = matches!(pos[i].syl_break, 2..=4);
+            let next_pau = phones.get(i + 1).is_some_and(|p| p.is_pause());
+            if !phrase_final {
+                0
+            } else if next_pau {
+                FINAL_PRE_PAUSE
+            } else if name.is_empty()
+                || name.starts_with(['a', 'e', 'i', 'o', 'u'])
+                || (matches!(name, "n" | "m" | "ng" | "l" | "r") && !pos[i].in_onset)
+            {
+                FINAL_APPROACHING
+            } else {
+                0
+            }
+        })
+        .collect();
+
+    let pid = |k: usize| crate::phoneset::index(&phones[k].phone).map_or(0, |x| x as i32);
+    let ct = |k: usize| crate::phoneset::ctype(&phones[k].phone);
+    let rule = |r: Rule, k: usize| -> i32 {
+        let has_next = k + 1 < n;
+        match r {
+            Rule::Vowel => crate::phoneset::is_vowel(&phones[k].phone) as i32,
+            Rule::CtypeStop => (ct(k) == "s") as i32,
+            Rule::CtypeAffr => (ct(k) == "a") as i32,
+            Rule::CtypeAppr => (ct(k) == "ap") as i32,
+            Rule::Cplace => match crate::phoneset::cplace(&phones[k].phone) {
+                "b" => 1,
+                "l" => 2,
+                "a" => 3,
+                "p" => 4,
+                "la" => 5,
+                "r" => 6,
+                "v" => 7,
+                "g" => 8,
+                _ => 0,
+            },
+            Rule::IdentCplace => (ct(k) == "s"
+                && has_next
+                && crate::phoneset::cplace(&phones[k].phone)
+                    == crate::phoneset::cplace(&phones[k + 1].phone)) as i32,
+            Rule::PrevEr => (k > 0 && phones[k - 1].phone == "er") as i32,
+            Rule::PrevNasal => if k > 0 && ct(k - 1) == "n" { pid(k - 1) } else { 0 },
+            Rule::NextNasal => if has_next && ct(k + 1) == "n" { pid(k + 1) } else { 0 },
+            Rule::PrevAppr => if k > 0 && ct(k - 1) == "ap" { pid(k - 1) } else { 0 },
+            Rule::PalLat => (pid(k) == 51 && has_next && pid(k + 1) == 54) as i32,
+            Rule::ApprFinality => if ct(k) == "ap" { fin[k] } else { 0 },
+            Rule::ApprMatch => if ct(k) == "ap" { pid(k) } else { 0 },
+            Rule::FricAffric => {
+                if ct(k) == "f" && has_next && matches!(ct(k + 1), "f" | "a") {
+                    pid(k + 1)
+                } else {
+                    0
+                }
+            }
+        }
+    };
+
     (0..n)
         .map(|i| {
             let me = idf(i);
@@ -814,18 +923,7 @@ pub fn build(
             let next2 = if i + 2 < n { idf(i + 2) } else { 0 };
             let prev2 = if i >= 2 { idf(i - 2) } else { 0 };
             let d = dur.as_ref().map(|v| v[i]).unwrap_or_default();
-
-            // to_pause counts phones until the next pause: 1 means the next phone
-            // is the pause, so this is the last real phone of the phrase.
-            let finality = if pos[i].is_pause {
-                0
-            } else if pos[i].to_pause == 1 {
-                FINAL_PRE_PAUSE
-            } else if pos[i].to_pause != u32::MAX && i >= last_vowel[i] {
-                FINAL_APPROACHING
-            } else {
-                0
-            };
+            let finality = fin[i];
             let brk_of = |k: usize| -> i32 {
                 if pos[k].is_pause {
                     BREAK_PAUSE
@@ -884,6 +982,10 @@ pub fn build(
                             Slot::PrevSylBreak => pos[i].prev_syl_break,
                             Slot::DurMs => d.durms,
                             Slot::ZDurNorm => d.zdurnorm,
+                            Slot::Rule(r, off) => {
+                                let k = i as isize + off as isize;
+                                if k < 0 || k as usize >= n { 0 } else { rule(r, k as usize) }
+                            }
                             Slot::PrevPau => {
                                 (i > 0 && phones[i - 1].phone == "pau") as i32
                             }

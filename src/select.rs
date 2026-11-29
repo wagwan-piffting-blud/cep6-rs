@@ -540,6 +540,29 @@ impl<'a> Selector<'a> {
                 level -= 1;
             }
             prefix.push(agree);
+            // CEPS_TRACE_PATHS=<first position>: every live path after each
+            // step, for `_out/beam_cmp.py` against the engine's own beam
+            // (`_out/run_beam_gdb.py`).
+            if let Ok(from) = std::env::var("CEPS_TRACE_PATHS") {
+                let from: usize = from.parse().unwrap_or(0);
+                eprintln!("step {pos} agree {agree}");
+                for (k, p) in lattice[pos].iter().enumerate() {
+                    let Some(p) = p else { continue };
+                    let mut chain = Vec::new();
+                    let (mut lv, mut idx) = (pos, k);
+                    loop {
+                        let q = lattice[lv][idx].as_ref().unwrap();
+                        chain.push(format!("{}:{}", q.unit, idx));
+                        if q.from == usize::MAX || lv == from {
+                            break;
+                        }
+                        idx = q.from;
+                        lv -= 1;
+                    }
+                    chain.reverse();
+                    eprintln!("  [{k}] {:>9} {}", p.score, chain.join(" "));
+                }
+            }
             // The commit node itself is not emitted: `sub_20010` takes the
             // previous commit and the new one and fills in what lies between,
             // so the first fourteen steps -- which all agree only on the very

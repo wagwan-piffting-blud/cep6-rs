@@ -196,6 +196,7 @@ impl Lexicon {
                     word_id: 0,
                     syl_end: Some(k + 1 == s.phones.len()),
                     dur: None,
+                    held: false,
                 });
             }
         }
@@ -440,6 +441,7 @@ pub fn phoneme_word(items: &[String], word: &str) -> Vec<Phone> {
             word_id: 0,
             syl_end: Some(last),
             dur: None,
+            held: false,
         });
     }
     out

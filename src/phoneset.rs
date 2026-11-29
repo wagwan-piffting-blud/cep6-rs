@@ -205,3 +205,8 @@ pub fn vlng(phone: &str) -> &'static str {
 pub fn known(phone: &str) -> bool {
     PHONES.iter().any(|p| p.0 == phone)
 }
+
+/// swift.dll's `phone_id`: the phone's position in this table.
+pub fn index(phone: &str) -> Option<usize> {
+    PHONES.iter().position(|p| p.0 == phone)
+}

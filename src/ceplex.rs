@@ -11,8 +11,10 @@
 //! LTS gets wrong, which is why `the`, `of`, `one` and `said` are absent from it
 //! while `colonel` and `sword` are present.
 //!
-//! `_out/pack_ceplex.py` decodes both out of the DLL at fixed RVAs. Decoding
-//! happens there, so nothing here needs the huffman tables.
+//! `_out/pack_ceplex.py` decodes both out of the DLL at fixed RVAs, and also
+//! carries the lexicon's compressed data and huffman tables verbatim: which of
+//! a word's tied entries the engine returns is decided by swift.dll's binary
+//! search over those bytes (`Blob::search`), so lookups run that search.
 //!
 //! Phones arrive with stress attached (`eh1`, `ah0`), and there is no syllable
 //! structure in this lexicon, so `Phone::syl_end` is left unset and the naming
@@ -41,6 +43,206 @@ pub struct CepLex {
     lts_phones: Vec<String>,
     models_off: usize,
     n_nodes: usize,
+    blob: Option<Blob>,
+}
+
+/// ceplex_us.dll's compressed lexicon exactly as the DLL holds it, so swift.dll's
+/// own lookup can run over it: each entry is `0 <phone codes, reversed> 255
+/// <word codes> 0`, and an entry is addressed by the offset of its word.
+struct Blob {
+    data: Vec<u8>,
+    word_huff: Vec<Option<Vec<u8>>>,
+    phone_huff: Vec<Option<Vec<u8>>>,
+    names: Vec<Option<String>>,
+}
+
+impl Blob {
+    fn parse(b: &[u8], mut o: usize) -> Option<Blob> {
+        if b.get(o..o + 8)? != b"CLXBLOB1" {
+            return None;
+        }
+        let n = u32le(b, o + 8) as usize;
+        o += 12;
+        let data = b.get(o..o + n)?.to_vec();
+        o += n;
+        let mut slots = |count: usize| -> Option<Vec<Option<Vec<u8>>>> {
+            let mut out = Vec::with_capacity(count);
+            for _ in 0..count {
+                let len = u16le(b, o) as usize;
+                o += 2;
+                if len == 0xffff {
+                    out.push(None);
+                } else {
+                    out.push(Some(b.get(o..o + len)?.to_vec()));
+                    o += len;
+                }
+            }
+            Some(out)
+        };
+        let word_huff = slots(256)?;
+        let phone_huff = slots(256)?;
+        let names = slots(57)?
+            .into_iter()
+            .map(|s| s.map(|v| v.iter().map(|&c| c as char).collect()))
+            .collect();
+        Some(Blob { data, word_huff, phone_huff, names })
+    }
+
+    fn end(&self) -> i32 {
+        self.data.len() as i32
+    }
+
+    fn at(&self, p: i32) -> u8 {
+        self.data[p as usize]
+    }
+
+    /// swift.dll @0x5e00: from a byte offset to an entry, looking forward and
+    /// then backward one byte at a time for a position just after a 255.
+    fn snap(&self, mid: i32, start: i32, end: i32) -> i32 {
+        let mut k = 0;
+        if mid > start {
+            let mut c = mid;
+            loop {
+                if mid + k >= end {
+                    break;
+                }
+                if self.at(mid + k - 1) == 0xff {
+                    return mid + k;
+                }
+                if self.at(mid - k - 1) == 0xff {
+                    break;
+                }
+                c -= 1;
+                k += 1;
+                if c <= start {
+                    break;
+                }
+            }
+        }
+        mid - k
+    }
+
+    /// `lex_data_next_entry` @0x5d80.
+    fn next_entry(&self, pos: i32, end: i32) -> i32 {
+        let mut p = pos + 1;
+        while p < end {
+            if self.at(p - 1) == 0xff {
+                return p;
+            }
+            p += 1;
+        }
+        end
+    }
+
+    /// `lex_data_prev_entry` @0x5dc0.
+    fn prev_entry(&self, pos: i32, limit: i32) -> i32 {
+        let mut p = pos - 1;
+        while p > limit {
+            if self.at(p - 1) == 0xff {
+                return p;
+            }
+            p -= 1;
+        }
+        limit
+    }
+
+    /// `lex_entry_word` @0x5ad0 into its 128-byte buffer: part of speech, then
+    /// the word.
+    fn entry_word(&self, e: i32) -> Vec<u8> {
+        let mut out = Vec::new();
+        let mut p = e;
+        while self.at(p) != 0 {
+            let s = self.word_huff[self.at(p) as usize].as_deref().unwrap_or(&[]);
+            if out.len() + s.len() + 1 >= 0x80 {
+                break;
+            }
+            out.extend_from_slice(s);
+            p += 1;
+        }
+        out
+    }
+
+    /// `sub_5e90`, the compressed `find_full_match`: back from the entry the
+    /// search hit and then forward, the first exact (part of speech, word);
+    /// failing that the first entry of the word's block, whatever its part of
+    /// speech.
+    fn full_match(&self, e: i32, key: &[u8]) -> i32 {
+        let mut best = e;
+        let mut b = e;
+        while b >= 0 {
+            let w = self.entry_word(b);
+            if w.get(1..) != key.get(1..) {
+                break;
+            }
+            if w == key {
+                return b;
+            }
+            best = b;
+            let pv = self.prev_entry(b, 0);
+            if pv == b {
+                break;
+            }
+            b = pv;
+        }
+        let end = self.end();
+        let mut f = e;
+        while f < end {
+            let w = self.entry_word(f);
+            if w.get(1..) != key.get(1..) {
+                break;
+            }
+            if w == key {
+                return f;
+            }
+            let nx = self.next_entry(f, end);
+            if nx == f {
+                break;
+            }
+            f = nx;
+        }
+        best
+    }
+
+    /// swift.dll @0x62b0: bisect byte offsets, comparing words without their
+    /// part of speech (@0x60b0); `key` is the part of speech and the word.
+    fn search(&self, key: &[u8]) -> Option<i32> {
+        let (mut start, mut end) = (0, self.end());
+        while start < end {
+            let mid = (start + end) / 2;
+            let e = self.snap(mid, start, end);
+            let w = self.entry_word(e);
+            match w.get(1..).cmp(&key.get(1..)) {
+                std::cmp::Ordering::Equal => return Some(self.full_match(e, key)),
+                std::cmp::Ordering::Greater => end = e,
+                std::cmp::Ordering::Less => start = self.next_entry(e + 1, end),
+            }
+        }
+        None
+    }
+
+    /// `lex_lookup` @0x690c: the phone codes run backwards from two bytes
+    /// before the word, each expanding into phone-table indices.
+    fn phones_at(&self, e: i32) -> Vec<String> {
+        let mut out = Vec::new();
+        let mut p = e - 2;
+        while p >= 0 && self.at(p) != 0 {
+            for &c in self.phone_huff[self.at(p) as usize].as_deref().unwrap_or(&[]) {
+                if let Some(Some(n)) = self.names.get(c as usize) {
+                    out.push(n.clone());
+                }
+            }
+            p -= 1;
+        }
+        out
+    }
+
+    fn lookup(&self, word: &str, pos: u8) -> Option<Vec<String>> {
+        let mut key = vec![pos];
+        for c in word.chars() {
+            key.push(u8::try_from(c as u32).ok()?);
+        }
+        self.search(&key).map(|e| self.phones_at(e))
+    }
 }
 
 fn u32le(b: &[u8], o: usize) -> u32 {
@@ -107,9 +309,10 @@ impl CepLex {
         if models_off + n_nodes * NODE > buf.len() {
             return None;
         }
+        let blob = Blob::parse(&buf, models_off + n_nodes * NODE);
         Some(CepLex {
             buf, n_entries, phones, entries_off, data_off,
-            letters, roots, lts_phones, models_off, n_nodes,
+            letters, roots, lts_phones, models_off, n_nodes, blob,
         })
     }
 
@@ -181,21 +384,18 @@ impl CepLex {
     /// `p r eh1 z ah0 n t` for "present", which are their `'0'` entries, while
     /// the `'v'` entries carry the verb stress.
     ///
-    /// Among several `'0'` entries the last wins, which is what the engine
-    /// returns for "hello" (`h eh1 l ow0`, the second of its two). Which of a
-    /// tied pair `find_full_match` lands on depends on where the binary search
-    /// stopped, so that half of the rule is measured rather than derived.
-    /// The untagged lookup, which is what the synthesis path uses: the last
-    /// `'0'` entry, else the last entry.
-    ///
-    /// Deliberately *not* `lookup_tag(word, None)`. That runs the engine's own
-    /// `find_full_match`, whose fallback is the first entry of the word's block,
-    /// and our pack does not preserve the DLL's order within a block -- so for a
-    /// word with two `'0'` entries the two rules disagree. This one is the rule
-    /// that reproduces the engine's samples over every sentence measured.
+    /// Which of several entries comes back is decided by where swift.dll's
+    /// binary search over the compressed data lands (`Blob::search`): "theory"
+    /// has two `'0'` entries and the engine says `th i1 ah0 r i0`, the one the
+    /// search reaches first. A pack with the DLL's data runs that search; an
+    /// older pack without it falls back to "the last `'0'` entry, else the
+    /// last", which agrees on most words and not on 231 of them.
     pub fn lookup(&self, word: &str) -> Option<Vec<String>> {
         if let Some(p) = Self::addendum(word) {
             return Some(p);
+        }
+        if let Some(b) = &self.blob {
+            return b.lookup(&word.to_lowercase(), b'0');
         }
         let all = self.lookup_all(word);
         if all.is_empty() {
@@ -233,6 +433,9 @@ impl CepLex {
         // outcomes are uppercase Penn tags -- swift.dll passes `nn`, not `NN`.
         let want = tag.bytes().next().unwrap_or(b'0').to_ascii_lowercase();
         let lower = word.to_lowercase();
+        if let Some(b) = &self.blob {
+            return b.lookup(&lower, want);
+        }
         let wb = lower.as_bytes();
 
         // `lex_lookup_bsearch` compares the *word only* -- `lex_match_entry` is
@@ -403,7 +606,7 @@ impl CepLex {
     /// punctuation marks, which reach the lexicon as words when a token is
     /// nothing else or a `<say-as>` spells one out. These are the engine's own
     /// answers, captured with `_out/run_lexdump.py`; `"`, `(` and `)` have none.
-    fn addendum(word: &str) -> Option<Vec<String>> {
+    pub fn addendum(word: &str) -> Option<Vec<String>> {
         let p = match word {
             "_a" => "ey1",
             "!" => "eh0 k s k l ah0 m ey1 sh ah0 n p oy1 n t",
@@ -477,6 +680,7 @@ impl CepLex {
                         word_id: 0,
                         syl_end: None,
                         dur: None,
+                        held: false,
                     }
                 })
                 .collect(),

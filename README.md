@@ -354,6 +354,7 @@ Release builds:
 |---|---|
 | `build_targets.ps1` (Windows, PowerShell) | the CLI for all eight targets into `dist/`: Windows x64/x86 and the five Linux targets from this machine (static CRT, musl linked with Rust's own `rust-lld`, no cross toolchain needed), macOS by running `build_macos.sh` on the Mac over SSH. `-NoMac`, `-Only <target>`. `-Check` renders all four voices (from the repo's parent folder), markup and prosody through every binary (Linux under WSL and `qemu-user`, both macOS slices on the Mac) and demands each output's SHA256 equal `windows-amd64`'s; `-NoBuild -Check` checks what is already in `dist/` |
 | `build_macos.sh` (on a Mac) | the universal macOS CLI, signed and notarized; signing identity and notary key are stored at its top |
+| `../../ttsbuild/` | the build steps every engine shares, which both scripts above include; it has to sit two levels above this checkout |
 | `gui/build_targets.ps1` | every GUI installer: Windows locally, Linux in Docker (x64 locally, arm64 on a Pi), macOS over SSH. `-Flavor full\|voiceless\|both`, `-Only <target>` |
 | `gui/build_macos.sh` (on a Mac) | the GUI `.app` and `.dmg`, signed and notarized; `VOICELESS=1` for the voiceless one |
 
