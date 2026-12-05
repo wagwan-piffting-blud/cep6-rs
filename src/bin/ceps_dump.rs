@@ -1088,8 +1088,24 @@ z={z:>7.3}  -> {:.4} s", ceps::cart::segment_duration(z, st, 1.0)),
 
             let marked = markup_flag(&a, &text);
             let volume = volume_flag(&a);
+            // The same choice `text` makes: --lang, else the voice's own
+            // settings.txt. Without it a Spanish voice (Miguel) was read with
+            // the English lexicon over Spanish units.
+            let spanish = match a.iter().position(|x| x == "--lang").and_then(|i| a.get(i + 1)) {
+                Some(l) => l == "es",
+                None => ceps::es::voice_is_spanish(&voice_dir),
+            };
+            if spanish && marked.is_some() {
+                println!("markup: the Spanish front end ignores it; text only");
+            }
             let t0 = std::time::Instant::now();
             let (seq, ctls, missing) = match &marked {
+                _ if spanish => {
+                    println!("front end: Spanish (ceplex_es lexicon + rewrite rules)");
+                    let plain: &str = marked.as_ref().map_or(&text, |m| &m.text);
+                    let (s, _, mi) = ceps::es::text_to_phones(plain);
+                    (s, Vec::new(), mi)
+                }
                 Some(m) => {
                     let (s, c, _, mi) = ceps::lex::text_to_phones_marked(&cep, pos.as_ref(), m, style);
                     (s, c, mi)
