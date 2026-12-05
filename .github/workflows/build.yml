@@ -1,7 +1,12 @@
-# Builds all 8 targets on every push and pull request; every push to main is
-# also signed, notarized and released as vYYYY.MM.DD. The steps are in
-# wagwan-piffting-blud/ttsbuild, which this repo carries as its ttsbuild
-# submodule; that repo's engine.yml lists the secrets it needs.
+# Builds all 8 targets, and the Ceps GUI's voiceless installers (Windows x64,
+# Linux amd64 and arm64, macOS universal), on every push and pull request;
+# every push to main is also signed, notarized and released as vYYYY.MM.DD.
+# The steps are in wagwan-piffting-blud/ttsbuild, which this repo carries as
+# its ttsbuild submodule; that repo's engine.yml lists the secrets it needs.
+#
+# The GUI jobs check the repo out as ceps-rs/, because gui/linux/Dockerfile
+# copies the folder by that name. Only the voiceless GUI is built: the full one
+# bundles the voices, which are not in the repo.
 #
 # Nothing is rendered here: the check and the Mac slice check both read the
 # voices from ../William, ../Allison, ../David and ../Jean-Pierre, which are
@@ -25,4 +30,9 @@ concurrency:
 jobs:
     build:
         uses: wagwan-piffting-blud/ttsbuild/.github/workflows/engine.yml@main
+        with:
+            gui_checkout: ceps-rs
+            gui_dir: ceps-rs/gui
+            gui_args: -Flavor voiceless
+            gui_mac_env: VOICELESS=1
         secrets: inherit
