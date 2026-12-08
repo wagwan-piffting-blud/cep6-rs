@@ -35,4 +35,7 @@ jobs:
             gui_dir: ceps-rs/gui
             gui_args: -Flavor voiceless
             gui_mac_env: VOICELESS=1
+            # Keeps the GUI's ~225 dependency crates between runs on Windows
+            # and macOS, where macOS compiles each twice for the universal app.
+            sccache: true
         secrets: inherit
