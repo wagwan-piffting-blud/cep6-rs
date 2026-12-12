@@ -1,3 +1,11 @@
+//! cep6 [--voice V] [--rate R] [--pitch P] [--volume V] [-f in.txt | -] [text ...] [out.wav]
+//!
+//! Speaks the text, played or written to out.wav (or -o FILE, - for stdout).
+//! --voice is a voice's name, id or folder; without it, the first voice found
+//! (CEPS_VOICE_ROOT, `voices` beside cep6, the Cepstral install, --voices DIR).
+//! Rate and pitch go from -10 to 10 (0 the voice's own, rate 10 three times as
+//! fast) and volume from 0 to 100, the scales every ttsbuild engine's CLI shares.
+//!
 //! cep6 <voice-directory> <command> [args]
 //!
 //! <voice-directory> may also be just a voice's name (David) when Cepstral
@@ -41,9 +49,109 @@
 //! cep6 --ttsvoice voices|speak|serve ...   for system speech (SAPI 5, macOS,
 //!                                          speech-dispatcher); see the README
 
+#[path = "../../ttsbuild/ttsvoice/cli.rs"]
+mod cli;
+
 use ceps::db::UNIT_NONE;
 use ceps::{synth, wav, Voice};
 use std::time::Instant;
+
+/// The words that make `cep6 <voice> <word> ...` the command form; anything
+/// else is the plain `cep6 [options] "text" [out.wav]`.
+const COMMANDS: &[&str] = &[
+    "info", "types", "frames", "unit", "chain", "longest", "say-types", "speak-score", "pace", "tcost",
+    "expr", "names", "target-cost", "dur", "f0", "pipeline", "finality", "phonemap", "breaks", "file",
+    "text", "speak", "say", "ufeats", "tvec", "recover-all", "recover", "es-lts", "lex", "lts", "utts",
+    "phones", "norm", "trace", "parity", "engine", "cep", "selftest", "self-test", "bench", "render", "costs",
+];
+
+/// `cep6 [options] [text ...] [out.wav]`; the exit code.
+fn plain(args: &[String]) -> i32 {
+    use std::io::{IsTerminal, Read, Write};
+    let fail = |m: String| {
+        eprintln!("cep6: {m}");
+        2
+    };
+    let (mut voice, mut out, mut file) = (None::<String>, None::<String>, None::<String>);
+    let (mut rate, mut pitch, mut volume) = (0.0, 0.0, 100.0);
+    let mut dirs: Vec<std::path::PathBuf> = Vec::new();
+    let mut words: Vec<String> = Vec::new();
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        let mut value = || it.next().cloned().ok_or_else(|| format!("{a} wants a value"));
+        let num = |v: String, lo: f64, hi: f64| {
+            v.parse::<f64>().ok().filter(|n| n.is_finite()).map(|n| n.clamp(lo, hi)).ok_or_else(|| format!("{a} {v}: not a number"))
+        };
+        let got = match a.as_str() {
+            "--voice" => value().map(|v| voice = Some(v)),
+            "--voices" => value().map(|v| dirs.push(v.into())),
+            "-o" | "--out" => value().map(|v| out = Some(v)),
+            "-f" | "--file" => value().map(|v| file = Some(v)),
+            "--rate" => value().and_then(|v| num(v, -10.0, 10.0)).map(|n| rate = n),
+            "--pitch" => value().and_then(|v| num(v, -10.0, 10.0)).map(|n| pitch = n),
+            "--volume" => value().and_then(|v| num(v, 0.0, 100.0)).map(|n| volume = n),
+            "-" => Ok(file = Some("-".into())),
+            o if o.starts_with('-') && o.len() > 1 => Err(format!("unknown option {o} (cep6 --help)")),
+            w => Ok(words.push(w.to_string())),
+        };
+        if let Err(e) = got {
+            return fail(e);
+        }
+    }
+    if out.is_none() {
+        out = cli::trailing_out(&mut words, file.is_some());
+    }
+    let text = match file.as_deref() {
+        Some(_) if !words.is_empty() => return fail("give the text as words or with -f, not both".into()),
+        Some(p) => {
+            let mut b = Vec::new();
+            let r = if p == "-" { std::io::stdin().read_to_end(&mut b).map(|_| ()) } else { std::fs::read(p).map(|v| b = v) };
+            if let Err(e) = r {
+                eprintln!("cep6: cannot read {p}: {e}");
+                return 1;
+            }
+            String::from_utf8_lossy(&b).into_owned()
+        }
+        None if words.is_empty() && !std::io::stdin().is_terminal() => {
+            let mut s = String::new();
+            let _ = std::io::stdin().read_to_string(&mut s);
+            s
+        }
+        None => words.join(" "),
+    };
+    if text.trim().is_empty() {
+        return fail("no text to speak (cep6 --help)".into());
+    }
+    let host = ceps::ttsvoice::Host { roots: Vec::new(), packs: ttsvoice_packs };
+    let (pcm, sps) = match ceps::ttsvoice::speak_text(&dirs, voice.as_deref(), rate, pitch, volume, &text, &host) {
+        Ok(r) => r,
+        Err(e) => {
+            eprintln!("cep6: {e}");
+            return 1;
+        }
+    };
+    let bytes: Vec<u8> = pcm.iter().flat_map(|s| s.to_le_bytes()).collect();
+    match out.as_deref() {
+        Some("-") => {
+            let mut o = std::io::stdout().lock();
+            if let Err(e) = o.write_all(&cli::wav(&bytes, sps)).and_then(|_| o.flush()) {
+                eprintln!("cep6: cannot write the audio: {e}");
+                return 1;
+            }
+        }
+        Some(p) => {
+            let wrote = write_out(p, &pcm, sps);
+            eprintln!("{:.2} s -> {wrote}", pcm.len() as f64 / sps as f64);
+        }
+        None => {
+            if let Err(e) = cli::play_wav(&cli::wav(&bytes, sps)) {
+                eprintln!("cep6: {e}");
+                return 1;
+            }
+        }
+    }
+    0
+}
 
 
 /// Phones for `text`, from Cepstral's own lexicon and LTS when the pack is
@@ -340,6 +448,10 @@ fn main() {
     ceps::ttsvoice::dispatch(&ceps::ttsvoice::Host { roots: Vec::new(), packs: ttsvoice_packs });
     let a: Vec<String> = std::env::args().collect();
     let help = a.iter().skip(1).any(|x| x == "--help" || x == "-h");
+    let command_form = a.len() >= 3 && !a[1].starts_with('-') && COMMANDS.contains(&a[2].as_str());
+    if !help && !command_form && a.len() >= 2 {
+        std::process::exit(plain(&a[1..]));
+    }
     if help || a.len() < 3 {
         eprintln!("{}", include_str!("ceps_dump.rs").lines()
             .take_while(|l| l.starts_with("//!"))

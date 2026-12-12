@@ -120,10 +120,24 @@ For anything longer than a sentence or two, put the text in a file:
 ## Command-line usage
 
 ```text
+cep6 [--voice V] [--rate R] [--pitch P] [--volume V] [-f in.txt | -] ["text" ...] [out.wav]
 cep6 <voice-folder> <command> [arguments] [options]
 ```
 
-The two commands you will use:
+The first form is the one every ttsbuild engine's CLI shares: it plays the
+speech, or writes it when the last word is a `.wav` file (or `-o FILE`, `-`
+for standard output). `--voice` takes a voice's name, id or folder; without
+it, the first voice found speaks (`CEPS_VOICE_ROOT`, `voices` beside `cep6`,
+the Cepstral install, `--voices DIR`). `--rate` and `--pitch` go from -10 to
+10 and `--volume` from 0 to 100.
+
+```sh
+cep6 --voice David "Hello, this is David."              # plays it
+cep6 --voice Allison --rate 2 "Hello, this is Allison." hello.wav
+```
+
+A command word after the voice (`cep6 David text ...`) picks the second form.
+Its two commands you will use:
 
 | Command | What it does |
 |---|---|

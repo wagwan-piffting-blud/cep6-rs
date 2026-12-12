@@ -440,6 +440,43 @@ fn speak(roots: &[PathBuf], id: &str, p: Params, wav: bool, host: &Host) -> i32 
     }
 }
 
+/// What `cep6 [--voice V] "text"` speaks: `voice` by id, name or folder (any
+/// case), else the first voice found, in `extra` and the default places; the
+/// samples and their rate, as `--ttsvoice speak` renders them.
+pub fn speak_text(extra: &[PathBuf], voice: Option<&str>, rate: f64, pitch: f64, volume: f64, text: &str, host: &Host)
+    -> Result<(Vec<i16>, u32), String>
+{
+    let mut roots = extra.to_vec();
+    roots.extend(crate::install::default_roots(&host.roots));
+    let found = discover(&roots);
+    let named = |q: &str| -> Option<Found> {
+        if Path::new(q).join("voice.idx").is_file() {
+            return Some(Found { id: id_of(Path::new(q))?, dir: PathBuf::from(q) });
+        }
+        found.iter()
+            .find(|f| f.id.eq_ignore_ascii_case(q) || meta(&f.id, &f.dir).is_some_and(|m| m.name.eq_ignore_ascii_case(q)))
+            .map(|f| Found { id: f.id.clone(), dir: f.dir.clone() })
+    };
+    let f = match voice {
+        Some(q) => named(q).ok_or_else(|| {
+            let ids: Vec<&str> = found.iter().map(|f| f.id.as_str()).collect();
+            if ids.is_empty() {
+                format!("no voice {q}, and no voices found (give a voice's folder, or set CEPS_VOICE_ROOT)")
+            } else {
+                format!("no voice {q}; the voices are {}", ids.join(", "))
+            }
+        })?,
+        None => found.first().map(|f| Found { id: f.id.clone(), dir: f.dir.clone() })
+            .ok_or("no voices found: give --voice with a voice's folder, or set CEPS_VOICE_ROOT")?,
+    };
+    let packs = (host.packs)()?;
+    let v = open(&f.dir)?;
+    let spanish = crate::es::voice_is_spanish(&f.dir);
+    let mut pcm = Vec::new();
+    render(&v, spanish, &packs, text, Params::new(rate, pitch, volume), &mut |c| pcm.extend_from_slice(c))?;
+    Ok((pcm, v.sps))
+}
+
 // -------------------------------------------------------------------- serve
 
 struct Request {
