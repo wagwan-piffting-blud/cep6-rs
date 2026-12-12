@@ -33,6 +33,7 @@ pub mod speak;
 pub mod synth;
 pub mod trace;
 pub mod target;
+pub mod ttsvoice;
 pub mod ulaw;
 pub mod val;
 pub mod wav;

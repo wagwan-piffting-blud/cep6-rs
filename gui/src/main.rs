@@ -57,47 +57,26 @@ struct VoiceList {
     root: Option<String>,
 }
 
-/// Where voices are looked for when the user has not picked a folder:
-/// $CEPS_VOICE_ROOT, the bundle's `voices` (absent from a voiceless build),
-/// a Cepstral Swift install, then (in a debug build) the repo's own copies.
-fn default_roots(app: &tauri::App) -> Vec<PathBuf> {
-    let mut roots: Vec<PathBuf> = Vec::new();
-    if let Ok(r) = std::env::var("CEPS_VOICE_ROOT") {
-        roots.push(r.into());
-    }
-    if let Ok(r) = app.path().resource_dir() {
-        roots.push(r.join("voices"));
-    }
-    roots.extend(ceps::install::voice_roots());
-    if cfg!(debug_assertions) {
-        roots.push(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."));
-    }
-    roots
-}
-
-/// The voices in `root`: `root` itself if it is a voice folder, else each
-/// folder in it that holds a voice.idx.
-fn scan(root: &Path) -> Vec<PathBuf> {
-    if root.join("voice.idx").is_file() {
-        return vec![root.to_path_buf()];
-    }
-    let Ok(rd) = std::fs::read_dir(root) else { return Vec::new() };
-    let mut found: Vec<PathBuf> = rd.filter_map(|e| e.ok().map(|e| e.path()))
-        .filter(|p| p.join("voice.idx").is_file())
-        .collect();
-    found.sort();
-    found
-}
-
 fn name_of(p: &Path) -> String {
     p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
 }
 
+/// The lexicon and the tagger, built in; `--ttsvoice` loads them the same way.
+fn packs() -> Result<ceps::ttsvoice::Packs, String> {
+    Ok(ceps::ttsvoice::Packs {
+        cep: CepLex::from_bytes(CEPLEX.to_vec()).ok_or("the built-in lexicon is damaged")?,
+        pos: PosTag::from_bytes(POS.to_vec()),
+    })
+}
+
 impl Engine {
+    fn dir(&self, name: &str) -> Result<PathBuf, String> {
+        self.voices.lock().unwrap().iter().find(|p| name_of(p) == name).cloned()
+            .ok_or_else(|| format!("no voice named {name}"))
+    }
+
     fn voice(&self, name: &str) -> Result<Arc<Voice>, String> {
-        let dir = self.voices.lock().unwrap().iter().find(|p| name_of(p) == name).cloned()
-            .ok_or_else(|| format!("no voice named {name}"))?;
-        let dir = &dir;
+        let dir = &self.dir(name)?;
         let mut loaded = self.loaded.lock().unwrap();
         if let Some((d, v)) = loaded.as_ref() {
             if d == dir {
@@ -118,6 +97,7 @@ impl Engine {
             rate: r.rate.clamp(-10, 10),
             pitch_shift: r.pitch.clamp(50, 200) as f32 / 100.0,
             volume: r.volume.min(100),
+            spanish: ceps::es::voice_is_spanish(&self.dir(&r.voice)?),
             ..Options::default()
         };
         let report = ceps::render::render_each(&v, &self.cep, self.pos.as_ref(), &r.text, &o, each)
@@ -159,7 +139,7 @@ fn wav_bytes(pcm: &[i16], sps: u32) -> Vec<u8> {
 fn voices(engine: State<'_, Arc<Engine>>, root: Option<String>) -> VoiceList {
     let picked = root.map(PathBuf::from);
     let (found, from) = picked.iter().chain(engine.roots.iter())
-        .map(|r| (scan(r), r))
+        .map(|r| (ceps::install::scan(r), r))
         .find(|(v, _)| !v.is_empty())
         .map_or((Vec::new(), None), |(v, r)| (v, Some(r.display().to_string())));
     let names = found.iter().map(|p| name_of(p)).collect();
@@ -219,14 +199,24 @@ fn check(text: String) -> Check {
 }
 
 fn main() {
+    let context = tauri::generate_context!();
+    // The bundle's voices (none in a voiceless build): what
+    // app.path().resource_dir() gives, worked out before any App exists so
+    // --ttsvoice can be answered without one.
+    let bundled: Vec<PathBuf> =
+        tauri::utils::platform::resource_dir(context.package_info(), &tauri::Env::default())
+            .map(|r| vec![r.join("voices")])
+            .unwrap_or_default();
+    ceps::ttsvoice::dispatch(&ceps::ttsvoice::Host { roots: bundled.clone(), packs });
+
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .setup(|app| {
-            let cep = CepLex::from_bytes(CEPLEX.to_vec()).expect("the built-in lexicon is damaged");
+        .setup(move |app| {
+            let p = packs()?;
             let engine = Engine {
-                cep,
-                pos: PosTag::from_bytes(POS.to_vec()),
-                roots: default_roots(app),
+                cep: p.cep,
+                pos: p.pos,
+                roots: ceps::install::default_roots(&bundled),
                 voices: Mutex::new(Vec::new()),
                 loaded: Mutex::new(None),
                 last: Mutex::new(Notes::default()),
@@ -252,6 +242,6 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![voices, speak, save, notes, check])
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("error while running Ceps");
 }

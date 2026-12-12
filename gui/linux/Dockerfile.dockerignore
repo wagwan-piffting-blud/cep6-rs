@@ -8,6 +8,9 @@ ceps-rs/dist
 ceps-rs/gui/target
 ceps-rs/gui/dist
 ceps-rs/gui/gen
+# the .deb's speech-dispatcher files come from ceps-rs/ttsbuild/ttsvoice;
+# the SAPI crate's build folder, if one was made there, is no part of it
+ceps-rs/ttsbuild/ttsvoice/sapi/target
 !William
 !Allison
 !David

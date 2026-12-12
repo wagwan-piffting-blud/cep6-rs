@@ -1,18 +1,26 @@
 #!/bin/bash
 # Build Ceps.app and Ceps.dmg for macOS as one universal bundle (Apple silicon
 # + Intel), signed with the Developer ID certificate pinned in tauri.conf.json
-# and notarized with the App Store Connect API key.
+# and notarized with the App Store Connect API key. The app carries the
+# system speech extension (ttsbuild/ttsvoice/macos): every voice it finds,
+# bundled or in the folder below, becomes a macOS voice once the app is
+# notarized.
 #
 #     ./build_macos.sh
 #     NOTARY_ISSUER= ./build_macos.sh      # sign only
 #     VOICELESS=1 ./build_macos.sh         # no voices bundled: Ceps-voiceless_*.dmg
 #     NO_SIGN=1 ./build_macos.sh           # ad-hoc signed, not notarized (CI's pull requests)
+#     DIST_DIR=/tmp/out ./build_macos.sh   # the .dmg somewhere other than dist/
 #
 # Run on the Mac, from this folder. Over SSH the login keychain is locked and
 # codesign fails with errSecInternalComponent; run `security unlock-keychain`
 # first. The .dmg lands in dist/.
 
 set -euo pipefail
+
+SIGN_ID=303D624AEF460613E64D9F807DBB15B7939369B9
+here=$(cd "$(dirname "$0")" && pwd -P)
+dist="${DIST_DIR:-dist}"
 
 NOTARY_KEY="${NOTARY_KEY:-$HOME/Desktop/AuthKey_PQ62K6LJPG.p8}"
 NOTARY_KEY_ID="${NOTARY_KEY_ID:-PQ62K6LJPG}"
@@ -30,18 +38,18 @@ done
 cargo tauri --version >/dev/null 2>&1 || cargo install tauri-cli --version "^2" --locked
 
 # Ad-hoc signing needs no identity, so a build without the Developer ID works
-# too; nothing ad-hoc signed can be notarized.
+# too; nothing ad-hoc signed can be notarized, and macOS lists the speech
+# extension's voices only from a notarized app.
+sign=$SIGN_ID
 if [ -n "${NO_SIGN:-}" ]; then
     export APPLE_SIGNING_IDENTITY=-
+    sign=-
     NOTARY_ISSUER=
 fi
 
-# tauri notarizes and staples the .app itself when these are set
-if [ -n "$NOTARY_ISSUER" ]; then
-    export APPLE_API_KEY="$NOTARY_KEY_ID"
-    export APPLE_API_ISSUER="$NOTARY_ISSUER"
-    export APPLE_API_KEY_PATH="$NOTARY_KEY"
-fi
+# No APPLE_API_* for tauri: it would notarize the app before the extension
+# goes in, which breaks the seal; the app is notarized below instead.
+unset APPLE_API_KEY APPLE_API_ISSUER APPLE_API_KEY_PATH
 
 extra=()
 name=Ceps
@@ -55,8 +63,29 @@ rm -rf "$bundle"
 # macOS's bash 3.2 calls an empty array unbound under set -u
 cargo tauri build --target universal-apple-darwin --bundles app ${extra[@]+"${extra[@]}"}
 
+# The extension runs a copy of the app's own binary as its engine, sandboxed,
+# and the sandbox lets it read voices only from the folders named here: a
+# Cepstral Swift install's, and the voices bundled in Ceps.app, which the
+# engine finds by itself (src/install.rs) but may read only where the app
+# is installed in the usual places.
 app="$bundle/macos/Ceps.app"
+bash "$here/../ttsbuild/ttsvoice/macos/build_appex.sh" --app "$app" \
+    --helper "$app/Contents/MacOS/ceps-gui" \
+    --bundle-id io.github.wagwan-piffting-blud.ceps --product Ceps \
+    --voices-dir "/opt/swift/voices" \
+    --voices-dir "/Applications/Ceps.app/Contents/Resources/voices" \
+    --voices-dir "~/Applications/Ceps.app/Contents/Resources/voices" \
+    --sign "$sign" --resign-app
 codesign --verify --deep --strict --verbose=2 "$app"
+
+if [ -n "$NOTARY_ISSUER" ]; then
+    zip="$bundle/Ceps-notarize.zip"
+    ditto -c -k --keepParent "$app" "$zip"
+    xcrun notarytool submit "$zip" --wait \
+        --key "$NOTARY_KEY" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER"
+    xcrun stapler staple "$app"
+    rm -f "$zip"
+fi
 if [ -z "${NO_SIGN:-}" ]; then
     codesign -dvv "$app" 2>&1 | grep -E "Authority=Developer ID Application|Timestamp"
 fi
@@ -83,7 +112,7 @@ rm -rf "$stage"
 if [ -n "$NOTARY_ISSUER" ]; then
     # the app inside is stapled already; this staples the image too, so it
     # opens offline on first launch
-    codesign --force --timestamp --sign "303D624AEF460613E64D9F807DBB15B7939369B9" "$dmg"
+    codesign --force --timestamp --sign "$SIGN_ID" "$dmg"
     xcrun notarytool submit "$dmg" --wait \
         --key "$NOTARY_KEY" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER"
     xcrun stapler staple "$dmg"
@@ -93,6 +122,6 @@ else
     state="not notarized"
 fi
 
-mkdir -p dist
-cp "$dmg" dist/
-echo "dist/$(basename "$dmg"): $state"
+mkdir -p "$dist"
+cp "$dmg" "$dist/"
+echo "$dist/$(basename "$dmg"): $state"

@@ -37,6 +37,9 @@
 //! go in an argument with text -- Windows around 32 KB, and a long book is megabytes,
 //! and `file` also streams its audio to disk an utterance at a time instead of
 //! holding all of it, so input length is limited by nothing in particular.
+//!
+//! cep6 --ttsvoice voices|speak|serve ...   for system speech (SAPI 5, macOS,
+//!                                          speech-dispatcher); see the README
 
 use ceps::db::UNIT_NONE;
 use ceps::{synth, wav, Voice};
@@ -322,7 +325,19 @@ fn default_path(name: &str) -> String {
     format!(r"..\..\packs\{name}")
 }
 
+/// The packs `--ttsvoice` speaks with: the same ones `text` and `file` use.
+fn ttsvoice_packs() -> Result<ceps::ttsvoice::Packs, String> {
+    let (b, from) = load_pack("CEPS_CEPLEX", "ceplex.bin", EMBEDDED_CEPLEX).ok_or_else(|| {
+        "no Cepstral lexicon: this binary was built without embed-packs; \
+         put ceplex.bin beside it, or set CEPS_CEPLEX".to_string()
+    })?;
+    let cep = ceps::CepLex::from_bytes(b).ok_or_else(|| format!("the lexicon at {from} is not a ceplex pack"))?;
+    let pos = load_pack("CEPS_POS", "pos.bin", EMBEDDED_POS).and_then(|(b, _)| ceps::PosTag::from_bytes(b));
+    Ok(ceps::ttsvoice::Packs { cep, pos })
+}
+
 fn main() {
+    ceps::ttsvoice::dispatch(&ceps::ttsvoice::Host { roots: Vec::new(), packs: ttsvoice_packs });
     let a: Vec<String> = std::env::args().collect();
     let help = a.iter().skip(1).any(|x| x == "--help" || x == "-h");
     if help || a.len() < 3 {
@@ -353,7 +368,7 @@ fn main() {
                 path_hint(&a[1])
             };
             if dir.components().count() == 1 && !dir.exists() {
-                let roots: Vec<String> = ceps::install::voice_roots().iter()
+                let roots: Vec<String> = ceps::install::default_roots(&[]).iter()
                     .map(|r| r.display().to_string()).collect();
                 hint += &if roots.is_empty() {
                     "; no Cepstral voices folder found either (set CEPS_VOICE_ROOT, or give the full path)"

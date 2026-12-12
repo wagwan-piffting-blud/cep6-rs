@@ -3,6 +3,7 @@
 #
 #     pwsh -File build_targets.ps1
 #     pwsh -File build_targets.ps1 -Only linux-arm64
+#     pwsh -File build_targets.ps1 -Only windows-x86
 #     pwsh -File build_targets.ps1 -Flavor voiceless
 #     pwsh -File build_targets.ps1 -Flavor both -Dist /mnt/d/drop
 #     pwsh -File build_targets.ps1 -Arm64Host ""   # arm64 here: native on arm64, else qemu (slow)
@@ -16,15 +17,21 @@
 # own webview (WebView2, webkitgtk, WKWebView). So each target builds where
 # that webview lives:
 #
-#   windows-amd64    a Windows host, cargo tauri build     NSIS setup .exe + .msi
+#   windows-amd64    a Windows host, cargo tauri build     NSIS setup .exe + .msi + portable .exe
+#   windows-x86      a Windows host, cargo tauri build     NSIS setup .exe + .msi + portable .exe
 #   linux-amd64      this host's Docker, linux/Dockerfile  .deb + .AppImage
 #   linux-arm64      the Pi 5's Docker over ssh://         .deb + .AppImage
 #   macos-universal  the Mac over ssh, build_macos.sh      signed, notarized .dmg
 #
-# windows-amd64 is skipped anywhere but Windows (WiX, for the .msi, runs only
-# there); CI builds it on a Windows runner (ttsbuild's engine.yml), as it
-# builds each of the others on a runner of its own, voiceless only: the voices
-# are not in the repo.
+# The portable .exe is the bare app, Ceps_<version>_x64-portable.exe or
+# _x86-portable.exe: no installer and no bundled voices, so it finds voices
+# as the voiceless app does, or in a voices folder beside it. It needs the
+# WebView2 runtime, which Windows 10 and 11 ship.
+#
+# The Windows targets are skipped anywhere but Windows (WiX, for the .msi,
+# runs only there); CI builds them on a Windows runner (ttsbuild's
+# engine.yml), as it builds each of the others on a runner of its own,
+# voiceless only: the voices are not in the repo.
 #
 # The Linux builds send only ceps-rs (and, for full, the voices) as context,
 # so the folder holding ceps-rs must be named ceps-rs, and bring the bundles
@@ -56,6 +63,7 @@ $flavors = if ($Flavor -eq "both") { @("full", "voiceless") } else { @($Flavor) 
 
 $targets = @(
     @{ n = "windows-amd64";   note = "Windows 10/11 x64 (WebView2)" },
+    @{ n = "windows-x86";     note = "Windows 10 32-bit, or x64 Windows (WebView2)" },
     @{ n = "linux-amd64";     note = "64-bit Linux PC, glibc 2.35+" },
     @{ n = "linux-arm64";     note = "Raspberry Pi 4/5, 64-bit OS, glibc 2.35+" },
     @{ n = "macos-universal"; note = "Apple silicon + Intel, macOS 11+" }
@@ -91,7 +99,8 @@ function Build-Linux($arch, $dockerHost) {
     & docker @argv
     if ($LASTEXITCODE -ne 0) { throw "docker build for linux/$arch ($script:fl) failed" }
     Collect (Get-ChildItem $tmp -File)
-    Remove-Item $tmp -Recurse -Force
+    # with -NoDist the bundles stay where Collect listed them
+    if (-not $NoDist) { Remove-Item $tmp -Recurse -Force }
 }
 
 $built = @()
@@ -104,26 +113,44 @@ foreach ($x in $targets) {
         Write-Host "($($x.note))" -ForegroundColor DarkGray
 
         switch ($x.n) {
-            "windows-amd64" {
+            { $_ -in "windows-amd64", "windows-x86" } {
                 if (-not $IsWindows) {
-                    if ($Only) { throw "windows-amd64 builds only on Windows; CI's Windows runner builds it" }
+                    if ($Only) { throw "$($x.n) builds only on Windows; CI's Windows runner builds it" }
                     Write-Host "  skipped: builds only on Windows; CI's Windows runner builds it" -ForegroundColor Yellow
                     continue
                 }
-                $bundle = Join-Path $gui "target/release/bundle"
+                # Tauri's arch names, which its installers carry: Ceps_<version>_x86-setup.exe
+                $triple, $arch = if ($x.n -eq "windows-x86") { "i686-pc-windows-msvc", "x86" } else { "x86_64-pc-windows-msvc", "x64" }
+                if ((& rustup target list --installed) -notcontains $triple) {
+                    & rustup target add $triple
+                    if ($LASTEXITCODE -ne 0) { throw "rustup target add $triple failed" }
+                }
+                # The SAPI 5 engine DLLs, in sapi\ beside ceps-gui.exe (tauri.windows.conf.json):
+                # an x64 install serves 64- and 32-bit programs, an x86 one 32-bit programs.
+                # Both find the bundled voices in voices\ beside the exe by themselves.
+                $sapiArch = if ($x.n -eq "windows-x86") { @("x86") } else { @("x64", "x86") }
+                & (Join-Path (Split-Path $gui -Parent) "ttsbuild/ttsvoice/sapi/build.ps1") -Out (Join-Path $gui "target/ttsvoice-sapi") `
+                    -Helper "ceps-gui.exe" -Arch $sapiArch -TargetDir (Join-Path $gui "target/ttsvoice-sapi-build")
+                $targetDir = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { Join-Path $gui "target" }
+                $release = Join-Path $targetDir "$triple/release"
+                $bundle = Join-Path $release "bundle"
                 # stale installers of the other flavor must not be collected
                 if (Test-Path $bundle) { Remove-Item $bundle -Recurse -Force }
-                $argv = @("tauri", "build", "--bundles", "nsis,msi")
+                $argv = @("tauri", "build", "--target", $triple, "--bundles", "nsis,msi")
                 if ($fl -eq "voiceless") { $argv += @("--config", "tauri.voiceless.json") }
                 Push-Location $gui
                 try {
                     & cargo @argv
-                    if ($LASTEXITCODE -ne 0) { throw "windows-amd64 ($fl) failed" }
+                    if ($LASTEXITCODE -ne 0) { throw "$($x.n) ($fl) failed" }
                 } finally {
                     Pop-Location
                 }
+                $version = (Get-Content (Join-Path $gui "tauri.conf.json") -Raw | ConvertFrom-Json).version
+                $portable = Join-Path $bundle "Ceps_$($version)_$($arch)-portable.exe"
+                Copy-Item (Join-Path $release "ceps-gui.exe") $portable
                 $files = @(Get-ChildItem (Join-Path $bundle "nsis") -Filter "*.exe") +
-                         @(Get-ChildItem (Join-Path $bundle "msi") -Filter "*.msi")
+                         @(Get-ChildItem (Join-Path $bundle "msi") -Filter "*.msi") +
+                         @(Get-Item $portable)
                 Collect $files
             }
             "linux-amd64" {

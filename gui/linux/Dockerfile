@@ -65,8 +65,10 @@ ARG TAURI_FLAGS=""
 ENV APPIMAGE_EXTRACT_AND_RUN=1 \
     NO_STRIP=true \
     CARGO_TARGET_DIR=/target
+# The target cache's id is this engine's own: without one BuildKit keys the
+# mount by its path, and every engine's GUI build on a host shares /target.
 RUN --mount=type=cache,target=/root/.cargo/registry \
-    --mount=type=cache,target=/target \
+    --mount=type=cache,id=ceps-gui-target,sharing=locked,target=/target \
     cd ceps-rs/gui \
     && rm -rf /target/release/bundle \
     && cargo tauri build --bundles deb,appimage $TAURI_EXTRA $TAURI_FLAGS \

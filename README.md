@@ -21,6 +21,7 @@ Cepstral's own, sample for sample.
 - [Markup: SSML and SAPI XML](#markup-ssml-and-sapi-xml)
 - [Common recipes](#common-recipes)
 - [The GUI](#the-gui)
+- [System voices](#system-voices)
 - [Troubleshooting](#troubleshooting)
 - [How accurate is it?](#how-accurate-is-it)
 - [Building from source](#building-from-source)
@@ -273,6 +274,58 @@ then in `$CEPS_VOICE_ROOT`, then in a Cepstral Swift install
 | macOS 11+ (universal) | `.dmg`, signed and notarized |
 | Linux x64, glibc 2.35+ (Ubuntu 22.04+, Debian 12+) | `.deb`, `.AppImage` |
 | Linux arm64 (Raspberry Pi 4/5, 64-bit OS) | `.deb`, `.AppImage` |
+
+---
+
+## System voices
+
+`cep6` and the GUI both answer `--ttsvoice voices|speak|serve`, the
+interface that makes every voice they find a system voice: SAPI 5 on
+Windows, a macOS system voice, and speech-dispatcher on Linux (the protocol
+is `ttsvoice/PROTOCOL.md` in the `ttsbuild` submodule). A voice's id is its
+folder's name.
+
+Voices are looked for in the folders given with `--voices`, then
+`$CEPS_VOICE_ROOT`, a `voices` folder beside the executable (where the
+installed Windows app keeps the voices it bundles), the app's bundled voices
+on Linux and macOS, and a Cepstral Swift install. The CLI's bare voice names
+(`cep6 David ...`) are looked up in the same places. Name, language, gender
+and age come from each voice's `settings.txt`, the sample rate from the
+voice itself.
+
+```sh
+cep6 --ttsvoice voices --voices ~/cepstral
+echo "Hello there." | cep6 --ttsvoice speak --voice David --rate 2 --wav --voices ~/cepstral > hello.wav
+```
+
+Here the text is plain: markup is not read (the front ends strip SSML and
+SAPI XML first). `--rate` is SpVoice.Rate (-10 to 10), `--pitch` -10 to 10
+shifts the pitch by 2^(pitch/20), and `--volume` is a percentage. A Spanish
+voice (Miguel) is read with the Spanish front end, as `cep6 text` does.
+
+**What the installers register.** The Windows setup `.exe` and `.msi`
+install for all users and register every voice the app finds (the bundled
+ones, or a Cepstral Swift install's for the voiceless app) as SAPI 5 voices,
+for 64- and 32-bit programs from the x64 installers and 32-bit programs from
+the x86 ones; uninstalling removes them. The macOS release `.dmg`'s app
+(signed and notarized) carries a speech extension that makes the same voices
+macOS system voices (Spoken Content). The Linux `.deb` registers them with
+speech-dispatcher for all users as the `cep6-generic` module, and takes them
+out again when removed.
+
+**speech-dispatcher.** `ttsbuild/ttsvoice/speechd/ttsvoice-speechd.py` turns
+the voice list into an `sd_generic` module named `cep6-generic` (the `.deb`
+keeps a copy in `/usr/lib/Ceps/`; after adding voices, run
+`sudo python3 /usr/lib/Ceps/ttsvoice-speechd.py install --system /usr/bin/ceps-gui`).
+For the standalone `cep6` or the AppImage, register the voices for yourself,
+and run it again after adding voices:
+
+```sh
+python3 ttsvoice-speechd.py install --user --voices ~/cepstral ~/bin/cep6-linux-amd64
+spd-say -o cep6-generic -L
+spd-say -o cep6-generic -y William "Hello from speech-dispatcher."
+python3 ttsvoice-speechd.py uninstall --user ~/bin/cep6-linux-amd64
+```
 
 ---
 

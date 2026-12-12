@@ -21,12 +21,15 @@ pub struct Options {
     /// SpVoice.Volume, a percentage.
     pub volume: u32,
     pub digits: DigitStyle,
+    /// Read the text with the Spanish front end, as `cep6 text` does for a
+    /// voice `crate::es::voice_is_spanish` names. It keeps no markup.
+    pub spanish: bool,
 }
 
 impl Default for Options {
     fn default() -> Options {
         Options { markup: false, rate: 0, pitch_shift: 1.0, volume: 100,
-                  digits: DigitStyle::Cardinal }
+                  digits: DigitStyle::Cardinal, spanish: false }
     }
 }
 
@@ -61,7 +64,18 @@ pub fn render_each<F: FnMut(&[i16])>(
     mut each: F,
 ) -> Result<Report, MarkupError> {
     let mut report = Report::default();
-    let (seq, ctls) = if o.markup {
+    let (seq, ctls) = if o.spanish {
+        let plain = if o.markup {
+            let m = crate::markup::parse(text)?;
+            report.ignored = m.ignored.clone();
+            m.text
+        } else {
+            text.to_string()
+        };
+        let (s, _, mi) = crate::es::text_to_phones(&plain);
+        report.missing = mi;
+        (s, Vec::new())
+    } else if o.markup {
         let m = crate::markup::parse(text)?;
         report.ignored = m.ignored.clone();
         let (s, c, _, mi) = crate::lex::text_to_phones_marked(cep, pos, &m, o.digits);
