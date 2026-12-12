@@ -48,9 +48,16 @@
 //!
 //! cep6 --ttsvoice voices|speak|serve ...   for system speech (SAPI 5, macOS,
 //!                                          speech-dispatcher); see the README
+//! cep6 --version | --check-update | --update
+//!                                          the release; a newer one, which
+//!                                          --update puts in place of this binary
 
 #[path = "../../ttsbuild/ttsvoice/cli.rs"]
 mod cli;
+#[path = "../../ttsbuild/calver/calver.rs"]
+mod calver;
+#[path = "../../ttsbuild/calver/update.rs"]
+mod update;
 
 use ceps::db::UNIT_NONE;
 use ceps::{synth, wav, Voice};
@@ -445,6 +452,10 @@ fn ttsvoice_packs() -> Result<ceps::ttsvoice::Packs, String> {
 }
 
 fn main() {
+    if let Some(code) = update::handle("cep6") {
+        std::process::exit(code);
+    }
+    ceps::ttsvoice::set_version(calver::VERSION);
     ceps::ttsvoice::dispatch(&ceps::ttsvoice::Host { roots: Vec::new(), packs: ttsvoice_packs });
     let a: Vec<String> = std::env::args().collect();
     let help = a.iter().skip(1).any(|x| x == "--help" || x == "-h");

@@ -60,8 +60,10 @@ fi
 
 bundle="$CARGO_TARGET_DIR/universal-apple-darwin/release/bundle"
 rm -rf "$bundle"
-# macOS's bash 3.2 calls an empty array unbound under set -u
-cargo tauri build --target universal-apple-darwin --bundles app ${extra[@]+"${extra[@]}"}
+# macOS's bash 3.2 calls an empty array unbound under set -u. CI's release
+# version goes in as installers need it (ttsbuild/calver/SPEC.md).
+cargo tauri build --target universal-apple-darwin --bundles app ${extra[@]+"${extra[@]}"} \
+    ${TTSBUILD_TAURI_CONFIG:+--config "$TTSBUILD_TAURI_CONFIG"}
 
 # The extension runs a copy of the app's own binary as its engine, sandboxed,
 # and the sandbox lets it read voices only from the folders named here: a

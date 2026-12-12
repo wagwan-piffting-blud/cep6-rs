@@ -6,5 +6,12 @@
       "../../David/": null,
       "../../Jean-Pierre/": null
     }
+  },
+  "plugins": {
+    "updater": {
+      "endpoints": [
+        "https://github.com/wagwan-piffting-blud/cep6-rs/releases/latest/download/latest-voiceless.json"
+      ]
+    }
   }
 }

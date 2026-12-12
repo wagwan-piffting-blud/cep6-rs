@@ -19,7 +19,19 @@ use crate::Voice;
 pub const ENGINE: &str = "cep6";
 pub const PRODUCT: &str = "Ceps";
 pub const VENDOR: &str = "wagwan-piffting-blud";
-pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+static VERSION: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
+
+/// The release the executable is (ttsbuild/calver), reported by `voices`;
+/// set at start, as a library reading it at compile time would compile again
+/// on every release.
+pub fn set_version(v: &'static str) {
+    let _ = VERSION.set(v);
+}
+
+fn version() -> &'static str {
+    VERSION.get().copied().unwrap_or("dev")
+}
 
 const USAGE: &str = "usage: --ttsvoice voices [--voices DIR]...
        --ttsvoice speak --voice ID [--rate R] [--pitch P] [--volume V] [--wav] [--voices DIR]...
@@ -324,7 +336,7 @@ fn voices(roots: &[PathBuf]) -> i32 {
     }
     let doc = format!(
         "{{\"protocol\":1,\"engine\":{},\"product\":{},\"version\":{},\"vendor\":{},\"voices\":[{}]}}\n",
-        json_str(ENGINE), json_str(PRODUCT), json_str(VERSION), json_str(VENDOR), items.join(","));
+        json_str(ENGINE), json_str(PRODUCT), json_str(version()), json_str(VENDOR), items.join(","));
     let mut out = std::io::stdout().lock();
     match out.write_all(doc.as_bytes()).and_then(|_| out.flush()) {
         Ok(()) => 0,

@@ -4,6 +4,13 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+// the release version, and updates through Tauri's updater with the button
+// and dialog gui_update adds to the page
+#[path = "../../ttsbuild/calver/calver.rs"]
+mod calver;
+#[path = "../../ttsbuild/calver/gui_update.rs"]
+mod gui_update;
+
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -207,10 +214,12 @@ fn main() {
         tauri::utils::platform::resource_dir(context.package_info(), &tauri::Env::default())
             .map(|r| vec![r.join("voices")])
             .unwrap_or_default();
+    ceps::ttsvoice::set_version(calver::VERSION);
     ceps::ttsvoice::dispatch(&ceps::ttsvoice::Host { roots: bundled.clone(), packs });
 
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(move |app| {
             let p = packs()?;
             let engine = Engine {
@@ -225,6 +234,7 @@ fn main() {
 
             #[allow(unused_mut)]
             let mut window = tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::default())
+                .initialization_script(gui_update::SCRIPT)
                 .title("Ceps")
                 .inner_size(760.0, 620.0)
                 .min_inner_size(560.0, 460.0);
@@ -241,7 +251,15 @@ fn main() {
             window.build()?;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![voices, speak, save, notes, check])
+        .invoke_handler(tauri::generate_handler![
+            voices,
+            speak,
+            save,
+            notes,
+            check,
+            gui_update::update_info,
+            gui_update::update_check
+        ])
         .run(context)
         .expect("error while running Ceps");
 }

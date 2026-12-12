@@ -53,6 +53,8 @@ param(
 $ErrorActionPreference = "Stop"
 $gui = $PSScriptRoot
 $root = Split-Path (Split-Path $gui -Parent) -Parent
+# the release version CI hands the build (ttsbuild/calver/SPEC.md)
+. (Join-Path (Split-Path $gui -Parent) "ttsbuild/calver/gui.ps1")
 $guiDist = Join-Path $gui "dist"
 if (-not $Dist) { $Dist = $guiDist }
 if (-not (Test-Path $Dist)) { New-Item -ItemType Directory -Path $Dist | Out-Null }
@@ -98,6 +100,7 @@ function Build-Linux($arch, $dockerHost) {
     if ($env:ACTIONS_RUNTIME_TOKEN -and $env:ACTIONS_RESULTS_URL) {
         $argv += @("--secret", "id=gha_token,env=ACTIONS_RUNTIME_TOKEN", "--secret", "id=gha_url,env=ACTIONS_RESULTS_URL")
     }
+    $argv += Get-DockerVersionArgs
     $argv += @("-f", (Join-Path $gui "linux/Dockerfile"),
                "--output", "type=local,dest=$tmp", $root)
     & docker @argv
@@ -140,7 +143,7 @@ foreach ($x in $targets) {
                 $bundle = Join-Path $release "bundle"
                 # stale installers of the other flavor must not be collected
                 if (Test-Path $bundle) { Remove-Item $bundle -Recurse -Force }
-                $argv = @("tauri", "build", "--target", $triple, "--bundles", "nsis,msi")
+                $argv = @("tauri", "build", "--target", $triple, "--bundles", "nsis,msi") + (Get-TauriVersionArgs)
                 if ($fl -eq "voiceless") { $argv += @("--config", "tauri.voiceless.json") }
                 Push-Location $gui
                 try {
@@ -152,6 +155,7 @@ foreach ($x in $targets) {
                 $version = (Get-Content (Join-Path $gui "tauri.conf.json") -Raw | ConvertFrom-Json).version
                 $portable = Join-Path $bundle "Ceps_$($version)_$($arch)-portable.exe"
                 Copy-Item (Join-Path $release "ceps-gui.exe") $portable
+                Reset-BundleType $portable
                 $files = @(Get-ChildItem (Join-Path $bundle "nsis") -Filter "*.exe") +
                          @(Get-ChildItem (Join-Path $bundle "msi") -Filter "*.msi") +
                          @(Get-Item $portable)
