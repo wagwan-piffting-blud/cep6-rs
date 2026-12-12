@@ -35,7 +35,9 @@ jobs:
             gui_dir: ceps-rs/gui
             gui_x86: true
             gui_args: -Flavor voiceless
-            gui_mac_env: VOICELESS=1
+            # CARGO_BUILD_JOBS: more jobs than the runner's 3 cores; with warm
+            # caches each slice mostly waits on sccache downloads, not the CPU
+            gui_mac_env: VOICELESS=1 CARGO_BUILD_JOBS=8
             # Keeps the GUI's ~225 dependency crates between runs on Windows
             # and macOS, where macOS compiles each twice for the universal app.
             sccache: true
