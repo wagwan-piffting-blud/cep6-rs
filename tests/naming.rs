@@ -36,7 +36,7 @@ fn matches_the_engines_own_naming_for_telephone() {
     for (phone, stress, next, in_syl, want) in cases {
         let got = r.unit_name(&PhoneCtx {
             phone, stress, next, prev: None, next_in_syllable: in_syl,
-            prev_in_syllable: false, word: None, pau: None,
+            prev_in_syllable: false, onset: in_syl, word: None, pau: None,
         });
         assert_eq!(got, want, "{phone} (stress {stress}, next {next:?})");
         assert!(v.type_id(&got).is_some(), "{got} is not a type in this voice");
@@ -50,7 +50,7 @@ fn vowel_fusion_needs_the_follower_in_the_same_syllable() {
     let r = rules(&v);
     let mk = |in_syl| r.unit_name(&PhoneCtx {
         phone: "eh", stress: 1, next: Some("l"), prev: None,
-        next_in_syllable: in_syl, prev_in_syllable: false, word: None, pau: None,
+        next_in_syllable: in_syl, prev_in_syllable: false, onset: in_syl, word: None, pau: None,
     });
     assert_eq!(mk(false), "eh1");
     assert_eq!(mk(true), "eh1l");
@@ -63,7 +63,7 @@ fn function_words_and_nasal_context() {
     let r = rules(&v);
     let name = |phone, next, prev, word, in_syl| r.unit_name(&PhoneCtx {
         phone, stress: 0, next, prev, next_in_syllable: in_syl, prev_in_syllable: true,
-        word, pau: None,
+        onset: in_syl, word, pau: None,
     });
     // dlist keys on the phone BEFORE, not after: the engine's output for
     // "during the outage" is `ng dhthe_ng i1the`, where the `ng` ending the
@@ -92,7 +92,7 @@ fn pauses_and_stop_releases() {
     // does one that merely precedes an /s/.
     let sclust = |prev, in_syl| r.unit_name(&PhoneCtx {
         phone: "t", stress: 0, next: Some("ao"), prev, next_in_syllable: true,
-        prev_in_syllable: in_syl, word: None, pau: None,
+        prev_in_syllable: in_syl, onset: true, word: None, pau: None,
     });
     assert_eq!(sclust(Some("s"), true), "tS");
     assert_eq!(sclust(Some("s"), false), "tao");

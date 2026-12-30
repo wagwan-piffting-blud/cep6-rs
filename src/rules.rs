@@ -63,6 +63,11 @@ pub struct PhoneCtx<'a> {
     /// `R:SylStructure.p.name`, which is NULL at a syllable start, so a stop
     /// opening a syllable after a coda /s/ is not an s-cluster.
     pub prev_in_syllable: bool,
+    /// flite's `seg_onsetcoda` is "onset": a vowel follows in this phone's
+    /// syllable. The palatalizable rule asks for it. French `aujourd` is one
+    /// syllable `o zh r d`, so its `zh` has phones after it in the syllable
+    /// and is still a coda.
+    pub onset: bool,
     /// The word this phone belongs to, lowercased, for the `fwords` rule.
     pub word: Option<&'a str>,
     pub pau: Option<Pau>,
@@ -183,8 +188,7 @@ impl NameRules {
         }
 
         // palatalizable onsets
-        if self.palatalizables.iter().any(|p| p == c.phone) && c.next_in_syllable && base == c.phone
-        {
+        if self.palatalizables.iter().any(|p| p == c.phone) && c.onset && base == c.phone {
             base.push_str("ONSET");
         }
 
@@ -440,7 +444,10 @@ impl NameRules {
                     None
                 };
                 let in_syl = self.next_in_syllable(phones, i);
-                let mk = |f| {
+                let onset = (i + 1..n)
+                    .take_while(|&j| !plan[j - 1].syl_final)
+                    .any(|j| crate::phoneset::is_vowel(&phones[j].phone));
+                let mk = |f: bool, o: bool| {
                     self.unit_name(&PhoneCtx {
                         phone: &p.phone,
                         stress: p.stress,
@@ -448,15 +455,16 @@ impl NameRules {
                         prev: if i > 0 { Some(phones[i - 1].phone.as_str()) } else { None },
                         next_in_syllable: f,
                         prev_in_syllable: i > 0 && !plan[i - 1].syl_final,
+                        onset: o,
                         word: p.word.as_deref(),
                         pau,
                     })
                 };
-                let nm = mk(in_syl);
+                let nm = mk(in_syl, onset);
                 if exists(&nm) {
                     return nm;
                 }
-                let alt = mk(!in_syl);
+                let alt = mk(!in_syl, !onset);
                 if exists(&alt) {
                     alt
                 } else {

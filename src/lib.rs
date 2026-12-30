@@ -2,6 +2,7 @@
 
 pub mod cart;
 pub mod aswd;
+pub mod bank;
 pub mod carts;
 pub mod rx;
 pub mod token;
@@ -17,6 +18,10 @@ pub mod ceplex;
 pub mod es;
 mod es_tables;
 mod es_t2w;
+pub mod fr;
+mod fr_tables;
+mod fr_t2w;
+mod fr_t2w_tables;
 pub mod install;
 pub mod lex;
 pub mod lts;

@@ -71,7 +71,14 @@ pub struct Tok {
     pub phones: Option<Vec<Vec<String>>>,
     /// The `nsw` a `<say-as>` put on it (swift.dll @0x3ba50).
     pub nsw: Option<String>,
+    /// Read inside `<s>`, with the utterance breaker off: nothing breaks
+    /// before it and it is not counted toward `MAX_SENTENCE`.
+    pub no_break: bool,
 }
+
+/// `tts/maximum-sentence`, and the SSML reader's own constant: past this many
+/// tokens read since the breaker last broke, the next one starts an utterance.
+pub const MAX_SENTENCE: usize = 500;
 
 /// One word out of a token, with the phrase break flag `add_break` sets.
 #[derive(Debug, Clone)]
@@ -82,13 +89,15 @@ pub struct Word {
     /// expansion. The phone stream has no use for it, but the part-of-speech
     /// tagger does -- the model is full of features like `W0+1_County_,`.
     pub punc: String,
+    /// The token's prepunctuation, on the first word of its expansion.
+    pub pre: String,
     /// The index of the token this word came from, within its utterance.
     pub tok: usize,
 }
 
 impl Word {
     pub(crate) fn new(t: &str) -> Word {
-        Word { text: t.to_string(), brk: false, punc: String::new(), tok: 0 }
+        Word { text: t.to_string(), brk: false, punc: String::new(), pre: String::new(), tok: 0 }
     }
 }
 
@@ -129,7 +138,9 @@ pub fn tokenize_split_with(
     is_ws: &dyn Fn(char) -> bool,
 ) -> (Vec<Tok>, Vec<usize>) {
     let split = |i: usize| splits.binary_search(&i).is_ok();
-    let ch: Vec<char> = text.chars().collect();
+    // swift.dll's ts_getc reads a signed char, so byte 0xff (`ÿ`) is its EOF
+    // and the text ends there
+    let ch: Vec<char> = text.chars().take_while(|&c| c != 'ÿ').collect();
     let mut out: Vec<Tok> = Vec::new();
     let mut starts = Vec::new();
     let mut i = 0usize;
@@ -219,16 +230,31 @@ pub fn utt_break(toks: &[Tok], i: usize) -> bool {
     matches!(name.as_str(), ":" | ";" | "?" | "!" | ".")
 }
 
-/// Split into utterances at the points `utt_break` marks.
+/// Split into utterances where markup ends one and where the engine's loop
+/// (`swift_utt_synth_text` @0x3ea10, `ssml_content_data` @0x3ba50) does as it
+/// reads each token: past `MAX_SENTENCE`, or when `utt_break` says so of the
+/// token before. A `<phoneme>` is appended without being read (@0x3ae60), so
+/// nothing breaks before it or counts it; nor inside `<s>`. A markup break
+/// leaves the new utterance empty, so the breaker has no token to look back at.
 pub fn utterances(toks: Vec<Tok>) -> Vec<Vec<Tok>> {
     let mut out: Vec<Vec<Tok>> = Vec::new();
     let mut cur: Vec<Tok> = Vec::new();
-    for i in 0..toks.len() {
-        let brk = toks[i].utt_end || utt_break(&toks, i);
-        cur.push(toks[i].clone());
-        if brk {
+    let mut read = 0usize;
+    for j in 0..toks.len() {
+        let marked = j > 0 && toks[j - 1].utt_end;
+        let mut brk = marked;
+        if toks[j].phones.is_none() && !toks[j].no_break {
+            let n = read;
+            read += 1;
+            if n > MAX_SENTENCE || (j > 0 && !marked && utt_break(&toks, j - 1)) {
+                brk = true;
+                read = 0;
+            }
+        }
+        if brk && !cur.is_empty() {
             out.push(std::mem::take(&mut cur));
         }
+        cur.push(toks[j].clone());
     }
     if !cur.is_empty() {
         out.push(cur);
@@ -488,6 +514,8 @@ pub(crate) fn cart_interpret(nodes: &[Node], feats: &[&str], get: &dyn Fn(&str) 
 
 // ---------------------------------------------------------------- phrasing
 
+const GPOS_PUNC: [&str; 10] = [".", ",", ":", ";", "\"", "'", "(", "?", ")", "!"];
+
 /// The phrasing tree's answer for one word: `true` is a phrase break.
 ///
 /// `last` says the word is the last one its token produced, which is the tree's
@@ -499,11 +527,10 @@ fn phrase_break(tok: &Tok, next: Option<&Tok>, brk: bool, last: bool, final_word
         match f {
             "break" => if brk { "1".into() } else { "0".into() },
             "R:Token.n.name" => if last { "0".into() } else { "x".into() },
-            // a name emptied by a rule ("$5 million" takes "million") is not
-            // punctuation, though no character in it is alphanumeric
+            // gpos's `punc` list (ceplang_en.dll @0xa5be8), not every symbol: "&"
+            // and "-" are content words to it
             "R:Token.parent.n.gpos" => match next {
-                Some(t) if !t.name.is_empty() && t.name.chars().all(|c| !c.is_alphanumeric()) =>
-                    "punc".into(),
+                Some(t) if GPOS_PUNC.contains(&t.name.as_str()) => "punc".into(),
                 _ => "0".into(),
             },
             "R:Token.parent.break" => if tok.brk { "1".into() } else { "0".into() },
@@ -562,10 +589,13 @@ pub fn utterance_words(toks: &[Tok], known: &dyn Fn(&str) -> bool, digits_style:
     let mut out: Vec<Word> = Vec::with_capacity(total);
     for (k, (i, w)) in flat.iter().enumerate() {
         let last = flat.get(k + 1).map_or(true, |(j, _)| j != i);
+        let first = k == 0 || flat[k - 1].0 != *i;
         let brk = phrase_break(&toks[*i], toks.get(i + 1), w.brk, last, k + 1 == total);
-        // the token's punctuation belongs to the last word it expanded into
+        // the token's punctuation belongs to the last word it expanded into,
+        // its prepunctuation to the first
         let punc = if last { toks[*i].punc.clone() } else { String::new() };
-        out.push(Word { text: w.text.clone(), brk, punc, tok: *i });
+        let pre = if first { toks[*i].pre.clone() } else { String::new() };
+        out.push(Word { text: w.text.clone(), brk, punc, pre, tok: *i });
     }
     out
 }

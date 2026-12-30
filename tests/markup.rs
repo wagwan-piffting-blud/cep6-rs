@@ -1,5 +1,6 @@
 //! Markup against the engine: FNV-1a hashes of SAPI renders. `markup_engine.tsv`
-//! comes from `_fe/markup_check.ps1` + `_fe/markup_hashes.py`; the port volume
+//! comes from `_fe/markup_check.ps1` + `_fe/markup_hashes.py`, `markup_wine.tsv`
+//! from `_out/markup_wine_hashes.py` (the engine under Wine); the port volume
 //! rows from `_fe/volume_sweep.ps1`. Needs CEPS_VOICE_ROOT; skips silently
 //! otherwise.
 
@@ -15,6 +16,10 @@ fn fnv1a(pcm: &[i16]) -> u64 {
         }
     }
     h
+}
+
+fn engine_rows() -> impl Iterator<Item = &'static str> {
+    include_str!("markup_engine.tsv").lines().chain(include_str!("markup_wine.tsv").lines())
 }
 
 fn william() -> Option<Voice> {
@@ -39,7 +44,7 @@ fn markup_matches_the_engine() {
     let Some(v) = william() else { return };
     let mut failed = Vec::new();
     let mut n = 0;
-    for line in include_str!("markup_engine.tsv").lines() {
+    for line in engine_rows() {
         if line.starts_with('#') || line.trim().is_empty() {
             continue;
         }
@@ -107,7 +112,7 @@ fn render_api_matches_the_engine() {
         ceps::render::render(&v, &cep, pos.as_ref(), src, &o).expect("markup").0
     };
     let marked = ceps::render::Options { markup: true, ..Default::default() };
-    for line in include_str!("markup_engine.tsv").lines() {
+    for line in engine_rows() {
         if line.starts_with('#') || line.trim().is_empty() {
             continue;
         }
@@ -121,6 +126,37 @@ fn render_api_matches_the_engine() {
     assert_eq!((pcm.len(), fnv1a(&pcm)), (107472, 0x50d962518eaffc00));
     let pcm = run("Brown fox jumps.", ceps::render::Options { volume: 21, ..Default::default() });
     assert_eq!((pcm.len(), fnv1a(&pcm)), (29042, 0xedc0b40f1d774b19));
+}
+
+/// `swift`'s own reading of its input (`markup::parse_swift` through
+/// `Options::ssml`, what `cep6 "text"` does) against the engine under Wine:
+/// `ssml_wine.tsv` is plain text with `<` and `&` in it, every tag in
+/// swift.dll's table, broken tags, comments and entities; the `<phoneme>` rows
+/// of `markup_wine.tsv` read the same way.
+#[test]
+fn swift_ssml_matches_the_engine() {
+    let Some(v) = william() else { return };
+    let cep = CepLex::open(std::env::var("CEPS_CEPLEX")
+        .unwrap_or_else(|_| "packs/ceplex.bin".into())).expect("ceplex pack");
+    let pos = PosTag::open("packs/pos.bin").ok();
+    let o = ceps::render::Options { ssml: true, ..Default::default() };
+    let mut failed = Vec::new();
+    let mut n = 0;
+    for line in include_str!("ssml_wine.tsv").lines().chain(include_str!("markup_wine.tsv").lines()) {
+        if line.starts_with('#') || line.trim().is_empty() {
+            continue;
+        }
+        let f: Vec<&str> = line.split('\t').collect();
+        let len: usize = f[2].parse().unwrap();
+        let want = u64::from_str_radix(f[3], 16).unwrap();
+        let pcm = ceps::render::render(&v, &cep, pos.as_ref(), f[1], &o).expect("ssml").0;
+        if pcm.len() != len || fnv1a(&pcm) != want {
+            failed.push(format!("{}: {} samples, want {len}: {}", f[0], pcm.len(), f[1]));
+        }
+        n += 1;
+    }
+    assert!(n > 0);
+    assert!(failed.is_empty(), "{} of {n} differ:\n{}", failed.len(), failed.join("\n"));
 }
 
 #[test]

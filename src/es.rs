@@ -322,15 +322,24 @@ pub fn utt_break(toks: &[Tok], i: usize) -> bool {
         && (last.name.chars().count() >= 4 || !upper(last.name.chars().next()))
 }
 
+/// The same loop as `token::utterances`, with this breaker.
 pub fn utterances(toks: Vec<Tok>) -> Vec<Vec<Tok>> {
     let mut out: Vec<Vec<Tok>> = Vec::new();
     let mut cur: Vec<Tok> = Vec::new();
-    for i in 0..toks.len() {
-        let brk = toks[i].utt_end || utt_break(&toks, i);
-        cur.push(toks[i].clone());
-        if brk {
+    let mut read = 0usize;
+    for j in 0..toks.len() {
+        let marked = j > 0 && toks[j - 1].utt_end;
+        let mut brk = marked;
+        let n = read;
+        read += 1;
+        if n > crate::token::MAX_SENTENCE || (j > 0 && !marked && utt_break(&toks, j - 1)) {
+            brk = true;
+            read = 0;
+        }
+        if brk && !cur.is_empty() {
             out.push(std::mem::take(&mut cur));
         }
+        cur.push(toks[j].clone());
     }
     if !cur.is_empty() {
         out.push(cur);
@@ -388,7 +397,7 @@ pub fn utterance_words(toks: &[Tok]) -> Vec<Word> {
         let tok = (!state[i].orphaned).then(|| (toks[i].brk, next.as_str(), state[i].punc.as_str()));
         let brk = phrase_break(tok, w.brk, last, k + 1 == total);
         let punc = if last { state[i].punc.clone() } else { String::new() };
-        out.push(Word { text: w.text.clone(), brk, punc, tok: i });
+        out.push(Word { text: w.text.clone(), brk, punc, pre: String::new(), tok: i });
     }
     out
 }
@@ -460,6 +469,7 @@ pub fn text_to_phones(text: &str) -> (Vec<Phone>, Vec<String>, Vec<String>) {
                     out.push(Phone::pause());
                 }
             }
+            Token::Mark(_) => {}
         }
     }
     if !ends_in_pause(&out) {

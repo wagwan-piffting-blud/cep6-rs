@@ -1,0 +1,12 @@
+# The engine's renders (William) under Wine through _out/oracle.py, written by
+# _out/markup_wine_hashes.py from _out/en_phoneme_utt.txt. Do not edit.
+ph_utt_000	Gila: <phoneme ph='h i1 l ah0'>Gila</phoneme>	23732	aa2d6d2b662ff4b4
+ph_utt_001	Gila: <phoneme ph='h i1 l ah0'>Gila</phoneme> is hot.	30212	81e21591c2b4810d
+ph_utt_002	Gila. <phoneme ph='h i1 l ah0'>Gila</phoneme>	18396	535c122cd2abe4ff
+ph_utt_003	Gila? <phoneme ph='h i1 l ah0'>Gila</phoneme>	23732	aa2d6d2b662ff4b4
+ph_utt_004	Gila: <mark name='a'/>Gila	25492	397892d84a201609
+ph_utt_005	Gila: <phoneme ph='h i1 l ah0 | g i1 l ah0'>Gila</phoneme>	28726	c6fd7351d694bc78
+ph_utt_006	<phoneme ph='h i1 l ah0'>Gila</phoneme>. Gila	26064	c97b02b493b51210
+ph_utt_007	<phoneme ph='h i1 l ah0'>Gila</phoneme> Gila. Gila	31058	7f7b10dd20022714
+ph_utt_008	The monster: <phoneme ph='h i1 l ah0'>Gila</phoneme>. It bites.	46776	979802c87d9dbd02
+ph_utt_009	Gila; <phoneme ph='h i1 l ah0'>Gila</phoneme>; Gila.	36478	c0f9be47bd086a21

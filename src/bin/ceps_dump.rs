@@ -5,6 +5,7 @@
 //! (CEPS_VOICE_ROOT, `voices` beside cep6, the Cepstral install, --voices DIR).
 //! Rate and pitch go from -10 to 10 (0 the voice's own, rate 10 three times as
 //! fast) and volume from 0 to 100, the scales every ttsbuild engine's CLI shares.
+//! The text is read as `swift` reads it by default, as Swift SSML (see --ssml).
 //!
 //! cep6 <voice-directory> <command> [args]
 //!
@@ -22,6 +23,7 @@
 //!   frames <first> <count> <out.wav>
 //!   unit   <index> <out.wav>
 //!   chain  <first_unit> <out.wav>
+//!   bank   <out.wav> [--split DIR] [--jobs N] [--recordings N]   # every recording, decoded
 //!   say-types   "type1 type2 ..." <out.wav>                  # unit types, no front end
 //!   speak-score <score.txt> <out.wav>                        # prosody path (f0 + durations)
 //!   pace   "type1 type2 ..." <secs/unit> <f0> <out.wav>
@@ -36,6 +38,13 @@
 //!                 <spell>, <bookmark>, <prosody volume|rate|pitch>, <break>,
 //!                 <phoneme ph alphabet="cepstral_en|sampa">, <emphasis level>,
 //!                 <say-as type|interpret-as format>, <mark>)
+//!   --ssml        read it as `swift` does by default, through swift.dll's own
+//!                 SSML reader: any text goes, `<` always opens a tag and an
+//!                 unknown tag is skipped with its text read (SAPI's among
+//!                 them); <speak>, <p>/<paragraph>, <s>/<sentence>, <voice>,
+//!                 <sub alias>, <br>, <audio>, <cepstral:sfx> and the tags
+//!                 above act as the engine's do; a close tag that does not
+//!                 match stops it, as it stops the engine
 //!   --volume N    the port volume, a percentage (what SpVoice.Volume sets)
 //!   --rate N      SpVoice.Rate, -10..10
 //!   --wpm N       the engine's speech/rate directly (170 is normal)
@@ -66,7 +75,7 @@ use std::time::Instant;
 /// The words that make `cep6 <voice> <word> ...` the command form; anything
 /// else is the plain `cep6 [options] "text" [out.wav]`.
 const COMMANDS: &[&str] = &[
-    "info", "types", "frames", "unit", "chain", "longest", "say-types", "speak-score", "pace", "tcost",
+    "info", "types", "frames", "unit", "chain", "bank", "longest", "say-types", "speak-score", "pace", "tcost",
     "expr", "names", "target-cost", "dur", "f0", "pipeline", "finality", "phonemap", "breaks", "file",
     "text", "speak", "say", "ufeats", "tvec", "recover-all", "recover", "es-lts", "lex", "lts", "utts",
     "phones", "norm", "trace", "parity", "engine", "cep", "selftest", "self-test", "bench", "render", "costs",
@@ -131,7 +140,12 @@ fn plain(args: &[String]) -> i32 {
     }
     let host = ceps::ttsvoice::Host { roots: Vec::new(), packs: ttsvoice_packs };
     let (pcm, sps) = match ceps::ttsvoice::speak_text(&dirs, voice.as_deref(), rate, pitch, volume, &text, &host) {
-        Ok(r) => r,
+        Ok((pcm, sps, notes)) => {
+            for n in notes {
+                eprintln!("cep6: markup: {n}");
+            }
+            (pcm, sps)
+        }
         Err(e) => {
             eprintln!("cep6: {e}");
             return 1;
@@ -256,17 +270,28 @@ fn load_pack(var: &str, name: &str, embedded: &'static [u8]) -> Option<(Vec<u8>,
     }
 }
 
-/// `--markup`: read the input as SAPI XML or Swift SSML.
+/// `--markup`: read the input as SAPI XML or Swift SSML, as SwiftTTSEngine
+/// hands it on. `--ssml`: read it as `swift` does by default, through
+/// swift.dll's own reader, which takes any text.
 fn markup_flag(a: &[String], text: &str) -> Option<ceps::Marked> {
-    if !a.iter().any(|x| x == "--markup") {
+    let m = if a.iter().any(|x| x == "--markup") {
+        ceps::markup::parse(text).unwrap_or_else(|e| {
+            eprintln!("markup: {e}");
+            std::process::exit(1);
+        })
+    } else if a.iter().any(|x| x == "--ssml") {
+        ceps::markup::parse_swift(text)
+    } else {
         return None;
-    }
-    let m = ceps::markup::parse(text).unwrap_or_else(|e| {
-        eprintln!("markup: {e}");
-        std::process::exit(1);
-    });
+    };
     if !m.ignored.is_empty() {
         println!("markup: not implemented yet, text kept: {}", m.ignored.join(", "));
+    }
+    if !m.unknown.is_empty() {
+        println!("markup: skipped unknown tags, their text read: {}", m.unknown.join(", "));
+    }
+    if let Some(a) = &m.aborted {
+        println!("markup: {a}: the engine stops here, and so does this");
     }
     Some(m)
 }
@@ -546,6 +571,7 @@ fn main() {
             let wrote = write_out(&a[4], &pcm, v.sps);
             println!("wrote {wrote}");
         }
+        "bank" => bank(&v, &a[3..]),
         "longest" => {
             let mut best = (0usize, 0usize);
             for u in 0..v.num_units {
@@ -1233,8 +1259,15 @@ z={z:>7.3}  -> {:.4} s", ceps::cart::segment_duration(z, st, 1.0)),
                 Some(l) => l == "es",
                 None => ceps::es::voice_is_spanish(&voice_dir),
             };
+            let french = match a.iter().position(|x| x == "--lang").and_then(|i| a.get(i + 1)) {
+                Some(l) => l == "fr",
+                None => ceps::fr::voice_is_french(&voice_dir),
+            };
             if spanish && marked.is_some() {
                 println!("markup: the Spanish front end ignores it; text only");
+            }
+            if french && marked.is_some() {
+                println!("markup: the French front end ignores it; text only");
             }
             let t0 = std::time::Instant::now();
             let (seq, ctls, missing) = match &marked {
@@ -1242,6 +1275,12 @@ z={z:>7.3}  -> {:.4} s", ceps::cart::segment_duration(z, st, 1.0)),
                     println!("front end: Spanish (ceplex_es lexicon + rewrite rules)");
                     let plain: &str = marked.as_ref().map_or(&text, |m| &m.text);
                     let (s, _, mi) = ceps::es::text_to_phones(plain);
+                    (s, Vec::new(), mi)
+                }
+                _ if french => {
+                    println!("front end: French (ceplex_fr lexicon + LTS, liaison postlex)");
+                    let plain: &str = marked.as_ref().map_or(&text, |m| &m.text);
+                    let (s, _, mi) = ceps::fr::text_to_phones(plain);
                     (s, Vec::new(), mi)
                 }
                 Some(m) => {
@@ -1314,12 +1353,20 @@ z={z:>7.3}  -> {:.4} s", ceps::cart::segment_duration(z, st, 1.0)),
                 Some(l) => l == "es",
                 None => ceps::es::voice_is_spanish(&voice_dir),
             };
+            let french = match a.iter().position(|x| x == "--lang").and_then(|i| a.get(i + 1)) {
+                Some(l) => l == "fr",
+                None => ceps::fr::voice_is_french(&voice_dir),
+            };
             if spanish && marked.is_some() {
                 println!("markup: the Spanish front end ignores it; text only");
             }
+            if french && marked.is_some() {
+                println!("markup: the French front end ignores it; text only");
+            }
+            let own = spanish || french;
             // Cepstral's own data when it is available; the festival packs are
             // a fallback, and a visibly different one
-            let cep = if spanish || a.iter().any(|x| x == "--festival") {
+            let cep = if own || a.iter().any(|x| x == "--festival") {
                 None
             } else {
                 load_pack("CEPS_CEPLEX", "ceplex.bin", EMBEDDED_CEPLEX)
@@ -1329,7 +1376,7 @@ z={z:>7.3}  -> {:.4} s", ceps::cart::segment_duration(z, st, 1.0)),
             // They are built from a festival install, not from Cepstral's, so
             // loading them eagerly would make cmulex.bin a hard requirement for
             // anyone who just wants to run a voice they already own.
-            let fest = if cep.is_some() || spanish {
+            let fest = if cep.is_some() || own {
                 None
             } else {
                 let lexpath = std::env::var("CEPS_LEXICON")
@@ -1356,7 +1403,7 @@ z={z:>7.3}  -> {:.4} s", ceps::cart::segment_duration(z, st, 1.0)),
             // every other platform while `file` -- which did use load_pack --
             // tagged normally. Homographs were the only visible symptom, which
             // is why it survived a bit-exactness check on the Pi.
-            let pos = if spanish || a.iter().any(|x| x == "--no-pos") {
+            let pos = if own || a.iter().any(|x| x == "--no-pos") {
                 None
             } else {
                 load_pack("CEPS_POS", "pos.bin", EMBEDDED_POS)
@@ -1367,6 +1414,11 @@ z={z:>7.3}  -> {:.4} s", ceps::cart::segment_duration(z, st, 1.0)),
                 _ if spanish => {
                     println!("front end: Spanish (ceplex_es lexicon + rewrite rules)");
                     let (s, g, mi) = ceps::es::text_to_phones(text);
+                    (s, g.into_iter().map(|w| (w, ceps::lex::Source::Lts)).collect(), mi)
+                }
+                _ if french => {
+                    println!("front end: French (ceplex_fr lexicon + LTS, liaison postlex)");
+                    let (s, g, mi) = ceps::fr::text_to_phones(text);
                     (s, g.into_iter().map(|w| (w, ceps::lex::Source::Lts)).collect(), mi)
                 }
                 Some(c) => {
@@ -1413,8 +1465,16 @@ z={z:>7.3}  -> {:.4} s", ceps::cart::segment_duration(z, st, 1.0)),
             }
             let real = seq.iter().filter(|p| !p.is_pause()).count();
             println!("phones:  {real} ({} pauses) from {}", seq.len() - real,
-                     if cep.is_some() || spanish { "Cepstral's own data" } else { "the festival packs" });
-            if real == 0 {
+                     if cep.is_some() || own { "Cepstral's own data" } else { "the festival packs" });
+            if seq.is_empty() && marked.as_ref().is_some_and(|m| m.aborted.is_some()) {
+                // the engine writes its wav header and no samples
+                println!("wrote {}", write_out(outp, &[], v.sps));
+                return;
+            }
+            // with markup an utterance with no words is still synthesised, as
+            // the lone pause that opened it; so is French text of nothing but
+            // symbols (`,` `...` `@`), as the engine does
+            if real == 0 && marked.is_none() && !french {
                 eprintln!("nothing to say");
                 std::process::exit(1);
             }
@@ -1525,6 +1585,8 @@ z={z:>7.3}  -> {:.4} s", ceps::cart::segment_duration(z, st, 1.0)),
             // (the engine's, from recover-all), flagging columns that differ
             let seq = if ceps::es::voice_is_spanish(&voice_dir) {
                 ceps::es::text_to_phones(&a[3]).0
+            } else if ceps::fr::voice_is_french(&voice_dir) {
+                ceps::fr::text_to_phones(&a[3]).0
             } else {
                 let cep = load_pack("CEPS_CEPLEX", "ceplex.bin", EMBEDDED_CEPLEX)
                     .and_then(|(b, _)| ceps::CepLex::from_bytes(b))
@@ -1758,6 +1820,7 @@ z={z:>7.3}  -> {:.4} s", ceps::cart::segment_duration(z, st, 1.0)),
                         ceps::Token::Break(hard, _) => {
                             shown.push_str(if *hard { " |" } else { " ," });
                         }
+                        ceps::Token::Mark(_) => {}
                     }
                 }
                 println!("{:<9} {shown}", format!("{style:?}:"));
@@ -2494,6 +2557,89 @@ fn report(v: &Voice, pcm: &[i16], dt: std::time::Duration) {
     let dur = pcm.len() as f64 / v.sps as f64;
     println!("{} samples, {dur:.2}s audio in {dt:.3?} ({:.0}x realtime)",
              pcm.len(), dur / dt.as_secs_f64());
+}
+
+/// `bank <out.wav> [--split DIR] [--jobs N] [--recordings N]`
+fn bank(v: &Voice, args: &[String]) {
+    use std::fmt::Write as _;
+    use std::path::{Path, PathBuf};
+    let die = |m: String| -> ! {
+        eprintln!("bank: {m}");
+        std::process::exit(2)
+    };
+    let (mut out, mut split, mut limit) = (None::<String>, None::<PathBuf>, None::<usize>);
+    let mut jobs = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4);
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        let mut value = || it.next().cloned().unwrap_or_else(|| die(format!("{a} needs a value")));
+        match a.as_str() {
+            "--split" => split = Some(value().into()),
+            "--jobs" => jobs = value().parse().unwrap_or_else(|_| die("--jobs takes a number".into())),
+            "--recordings" => {
+                limit = Some(value().parse().unwrap_or_else(|_| die("--recordings takes a number".into())))
+            }
+            s if s.starts_with("--") => die(format!("unknown option {s}")),
+            s if out.is_none() => out = Some(s.to_string()),
+            s => die(format!("unexpected argument {s}")),
+        }
+    }
+    let out = out.unwrap_or_else(|| die("usage: bank <out.wav> [--split DIR] [--jobs N] [--recordings N]".into()));
+    let out = Path::new(&out);
+
+    let t0 = Instant::now();
+    let b = ceps::bank::Bank::layout(v);
+    let n = limit.unwrap_or(b.recordings.len()).min(b.recordings.len());
+    let reached = b.units.iter().filter(|u| u.is_some()).count();
+    println!("{} recordings, {reached}/{} units, {} of {} frames in none, {} in two or more, {} joins where a unit's end is not the next one's start",
+             b.recordings.len(), v.num_units, b.uncovered, v.num_sts, b.shared, b.broken_joins);
+
+    let name = |u: usize| v.types[v.unit(u).type_id as usize].name.as_str();
+    let mut rtsv = String::from("recording\tfirst_unit\tunits\tframe_start\tframe_end\tsample\tsamples\tseconds\ttypes\n");
+    for (r, rec) in b.recordings.iter().take(n).enumerate() {
+        let types: Vec<&str> = rec.units.iter().map(|&u| name(u)).collect();
+        let _ = writeln!(rtsv, "{r}\t{}\t{}\t{}\t{}\t{}\t{}\t{:.4}\t{}", rec.units[0], rec.units.len(),
+                         rec.frames.start, rec.frames.end, rec.sample, rec.samples,
+                         rec.samples as f64 / v.sps as f64, types.join(" "));
+    }
+    let mut utsv = String::from("unit\ttype\trecording\tframe_start\tframe_end\tsample\tsamples\tprev\tnext\n");
+    for (u, span) in b.units.iter().enumerate() {
+        let Some(s) = span else { continue };
+        if s.recording as usize >= n {
+            continue;
+        }
+        let x = v.unit(u);
+        let link = |l: i32| if l == UNIT_NONE { "-".to_string() } else { l.to_string() };
+        let _ = writeln!(utsv, "{u}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}", name(u), s.recording, x.start, x.end,
+                         s.sample, s.samples, link(x.prev), link(x.next));
+    }
+    for (ext, body) in [("recordings.tsv", &rtsv), ("units.tsv", &utsv)] {
+        let p = out.with_extension(ext);
+        std::fs::write(&p, body).unwrap_or_else(|e| die(format!("{}: {e}", p.display())));
+        println!("wrote {}", p.display());
+    }
+    if let Some(d) = &split {
+        std::fs::create_dir_all(d).unwrap_or_else(|e| die(format!("{}: {e}", d.display())));
+    }
+
+    let mut w = wav::Writer::create(out, v.sps).unwrap_or_else(|e| die(format!("{}: {e}", out.display())));
+    let batch = 64 * jobs.max(1);
+    let mut r = 0;
+    while r < n {
+        let end = (r + batch).min(n);
+        for (k, pcm) in b.decode_many(v, r..end, jobs).into_iter().enumerate() {
+            w.push(&pcm).unwrap_or_else(|e| die(format!("{}: {e}", out.display())));
+            if let Some(d) = &split {
+                let p = d.join(format!("{:05}.wav", r + k));
+                wav::write(&p, &pcm, v.sps).unwrap_or_else(|e| die(format!("{}: {e}", p.display())));
+            }
+        }
+        r = end;
+    }
+    let samples = w.finish().unwrap_or_else(|e| die(format!("{}: {e}", out.display())));
+    let secs = samples as f64 / v.sps as f64;
+    println!("wrote {} ({samples} samples, {}:{:02}:{:02.0} at {} Hz) in {:.1?}{}", out.display(),
+             secs as u64 / 3600, secs as u64 / 60 % 60, secs % 60.0, v.sps, t0.elapsed(),
+             split.map(|d| format!(", and {n} files in {}", d.display())).unwrap_or_default());
 }
 
 fn info(v: &Voice) {

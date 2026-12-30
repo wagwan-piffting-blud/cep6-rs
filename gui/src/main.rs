@@ -104,9 +104,9 @@ impl Engine {
             rate: r.rate.clamp(-10, 10),
             pitch_shift: r.pitch.clamp(50, 200) as f32 / 100.0,
             volume: r.volume.min(100),
-            spanish: ceps::es::voice_is_spanish(&self.dir(&r.voice)?),
             ..Options::default()
-        };
+        }
+        .front_end(ceps::render::FrontEnd::of(&self.dir(&r.voice)?));
         let report = ceps::render::render_each(&v, &self.cep, self.pos.as_ref(), &r.text, &o, each)
             .map_err(|e| format!("markup: {e}"))?;
         Ok((v.sps, report))

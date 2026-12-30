@@ -173,6 +173,7 @@ pub fn normalize_marked<F: Fn(&str) -> bool>(
     let (mut toks, mut starts) = crate::token::tokenize_split(&m.text, &m.splits);
     for (t, &s) in toks.iter_mut().zip(&starts) {
         t.nsw = m.nsw_at(s).map(str::to_string);
+        t.no_break = !m.breaking_at(s);
     }
     // @0x3ae60 appends a <phoneme> to the Token relation as it is read: named
     // with its `ph`, no whitespace, no punctuation
@@ -284,8 +285,14 @@ fn normalize_engine<F: Fn(&str) -> bool>(
         let from = out.len();
         for w in crate::token::utterance_words(toks, &|s: &str| known(s), digits) {
             on_word(base + w.tok);
+            if !w.pre.is_empty() {
+                out.push(Token::Mark(w.pre.clone()));
+            }
             // "prince-edward" reaches the lexicon whole, as the engine sends it
             out.push(Token::Word(w.text.clone()));
+            if !w.punc.is_empty() {
+                out.push(Token::Mark(w.punc.clone()));
+            }
             if w.brk {
                 out.push(Token::Break(false, w.punc.clone()));
             }

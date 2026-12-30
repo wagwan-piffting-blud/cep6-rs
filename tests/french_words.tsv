@@ -1,0 +1,733 @@
+Bonjour tout le monde.	bonjour	tout	le	monde
+Le chat dort sur le canapé.	le	chat	dort	sur	le	canapé
+Il fait beau aujourd'hui.	il	fait	beau	aujourd	hui
+L'école est fermée.	l	école	est	fermée
+J'ai faim.	j	ai	faim
+Qu'il vienne demain.	qu	il	vienne	demain
+C'est la vie.	c	est	la	vie
+D'accord, n'importe quoi.	d	accord	n	importe	quoi
+Jusqu'à demain.	jusqu	à	demain
+Lorsqu'il pleut, on reste à la maison.	lorsqu	il	pleut	on	reste	à	la	maison
+Allez-vous bien?	allez	vous	bien
+Peut-être demain.	peut	être	demain
+Que fait-il?	que	fait	il
+Va-t-il venir?	va	t-il	venir
+A-t-elle fini?	a	t-elle	fini
+Donne-le-moi.	donne	le	moi
+Arc-en-ciel et grand-mère.	arc	en	ciel	et	grand	mère
+ÉCOLE PRIMAIRE	école	primaire
+Élève, été, à côté.	élève	été	à	côté
+Œuvre et cœur.	Œ	uvre	et	letter_c	œ	ur
+Ça va très bien.	ça	va	très	bien
+Noël à Montréal.	noël	à	montréal
+Il était une fois.	il	était	une	fois
+Les élèves sont là.	les	élèves	sont	là
+Où es-tu?	où	es	tu
+Je suis né en 1975.	je	suis	né	en	mille	neuf	cent	soixante	quinze
+0	zéro
+1	un
+2	deux
+7	sept
+10	dix
+11	onze
+16	seize
+17	dix-sept
+19	dix-neuf
+20	vingt
+21	vingt	et	un
+22	vingt	deux
+30	trente
+31	trente	et	un
+45	quarante	cinq
+59	cinquante	neuf
+60	soixante
+61	soixante	et	un
+69	soixante	neuf
+70	soixante	dix
+71	soixante	onze
+72	soixante	douze
+77	soixante	dix-sept
+79	soixante	dix-neuf
+80	quatre	vingt
+81	quatre	vingt	et	un
+82	quatre	vingt	deux
+89	quatre	vingt	neuf
+90	quatre	vingt	dix
+91	quatre	vingt	onze
+95	quatre	vingt	quinze
+99	quatre	vingt	dix-neuf
+100	cent
+101	cent	un
+110	cent	dix
+121	cent	vingt	et	un
+180	cent	quatre	vingt
+199	cent	quatre	vingt	dix-neuf
+200	deux	cent
+201	deux	cent	un
+280	deux	cent	quatre	vingt
+300	trois	cent
+999	neuf	cent	quatre	vingt	dix-neuf
+1000	mille
+1001	mille	un
+1100	mille	cent
+1999	mille	neuf	cent	quatre	vingt	dix-neuf
+2000	deux	mille
+2001	deux	mille	un
+2024	deux	mille	vingt	quatre
+10000	dix	mille
+21000	vingt	et	un	mille
+80000	quatre	vingt	mille
+100000	cent	mille
+200000	deux	cent	mille
+999999	neuf	cent	quatre	vingt	dix-neuf	mille	neuf	cent	quatre	vingt	dix-neuf
+1000000	un	million
+2000000	deux	million
+21000001	vingt	et	un	million	un
+999999999	neuf	cent	quatre	vingt	dix-neuf	million	neuf	cent	quatre	vingt	dix-neuf	mille	neuf	cent	quatre	vingt	dix-neuf
+1000000000	un	zéro	zéro	zéro	zéro	zéro	zéro	zéro	zéro	zéro
+1 000	mille
+1 000 000	un	million
+12 345 678	douze	million	trois	cent	quarante	cinq	mille	six	cent	soixante	dix-huit
+3 500 habitants	trois	mille	cinq	cent	habitants
+J'ai 2 123 livres.	j	ai	deux	mille	cent	vingt	trois	livres
+2 1234	mille	deux	cent	trente	quatre
+007	zéro	zéro	sept
+0123	zéro	un	deux	trois
+Il fait -12 degrés.	il	fait	minus	douze	degrés
+3,14	trois	virgule	quatorze
+0,5	zéro	virgule	cinq
+12,50 $	douze	dollars	cinquante	_cents
+1,00 $	un	dollar
+1,01 $	un	dollar	un	_cent
+2,05 $	deux	dollars	cinq	_cents
+10,5 $	dix	virgule	cinq	$
+1 234,56	mille	deux	cent	trente	quatre	virgule	cinquante	six
+,5	virgule	cinq
+1.5	un	point	cinq
+3.14159	trois	point	quatorze	mille	cent	cinquante	neuf
+1er	1er
+1re	un	re
+2e	deuxième
+3e	troisième
+4e	quatrième
+5e	cinqième
+9e	neufième
+10e	dixième
+21e	vingt	et	unième
+100e	centième
+1000e	millième
+XIVe siècle	quatorzième	siècle
+Louis XIV	louis	quatorze
+Henri IV	henri	quatre
+Jean-Paul II	jean	paul	deux
+chapitre IV	chapitre	quatre
+Tome III	tome	letter_i	letter_i	letter_i
+la reine Elizabeth II	la	reine	elizabeth	deux
+Mac OS X	mac	letter_o	letter_s	dix
+IV	letter_i	letter_v
+XXXX	letter_x	letter_x	letter_x	letter_x
+XX	letter_x	letter_x
+14h30	quatorze	heures	trente
+14h	quatorze	heures
+14h05	quatorze	heures	zéro	cinq
+1h30	un	heures	trente
+8H15	huit	heures	quinze
+14h00	quatorze	heures	zéro	zéro
+le 25 décembre 2024	le	vingt	cinq	décembre	deux	mille	vingt	quatre
+le 1er janvier	le	1er	janvier
+le 14/07/1789	le	quatorze	slash	zéro	sept	sur	mille	sept	cent	quatre	vingt	neuf
+12/25	douze	sur	vingt	cinq
+1/2	un	sur	deux
+3/4	trois	sur	quatre
+OS/2	letter_o	letter_s	deux
+et/ou	et	slash	ou
+2005-06	deux	mille	cinq	à	deux	mille	six
+1990-1999	mille	neuf	cent	quatre	vingt	dix	à	mille	neuf	cent	quatre	vingt	dix-neuf
+10-20	dix	à	vingt
+555-1234	cinq	cinq	cinq	un	deux	trois	quatre
+(514) 555-1234	cinq	un	quatre	cinq	cinq	cinq	un	deux	trois	quatre
+514-555-1234	cinq	un	quatre	cinq	cinq	cinq	un	deux	trois	quatre
+50 %	cinquante	%
+10 €	dix	€
+10 $	dix	$
+$12	$	douze
+5 km	cinq	kilomètres
+1 km	un	kilomètre
+5km	cinq	kilomètres
+km	letter_k	letter_m
+10 kg	dix	kilogrammes
+2 g	deux	grammes
+1 l	un	litre
+3 L	trois	litres
+l'eau	l	eau
+5 s	cinq	secondes
+s'il	s	il
+30 min	trente	minutes
+min	min
+5 po	cinq	pouces
+le pi	le	pi
+2 lb	deux	livres
+3 mi	trois	milles
+mi	mi
+100 kPa	cent	kilopascals
+5 mm	cinq	millimètres
+1 mm	un	millimètre
+mm	letter_m	letter_m
+90 km/h	quatre	vingt	dix	kilomètres	à	l	heure
+1 km/h	un	kilomètre	à	l	heure
+km/h	kilomètres	à	l	heure
+M. Dupont	monsieur	dupont
+M Dupont	letter_m	dupont
+MM. Dupont et Durand	messieurs	dupont	et	durand
+MM	letter_m	letter_m
+Mme Tremblay	mme	tremblay
+Mlle Roy	mlle	roy
+Dr Laval	dr	laval
+St-Jean	st	jean
+p. 12	page	douze
+p	letter_p
+5 h	cinq	heures
+1 h	un	heure
+h	letter_h
+SNCF	letter_s	letter_n	letter_c	letter_f
+ONU	onu
+CN	letter_c	letter_n
+UNESCO	unesco
+LA SNCF EST EN GRÈVE	la	letter_s	letter_n	letter_c	letter_f	est	en	grève
+NASA	letter_n	letter_a	letter_s	letter_a
+C.N.R.S.	letter_c	letter_n	letter_r	letter_s
+U.S.A.	letter_u	letter_s	letter_a
+U.S.	letter_u	letter_s
+à y ô a	à	y	ô	a
+b	letter_b
+x	letter_x
+z	letter_z
+Il a dit a.	il	a	dit	a
+le y grec	le	y	grec
+&	&
+@	`
+%	%
++	+
+*	*
+***	trois	étoiles
+**1/2	deux	étoiles	et	demi
+a&b	a	&	letter_b
+info@exemple.com	info	`	exemple	point	com
+www.exemple.ca	www	point	exemple	point	ca
+http://www.exemple.ca	letter_h	letter_t	letter_t	letter_p	:	slash	slash	www	point	exemple	point	ca
+sauf_que	sauf	que
+A4	a	quatre
+B52	letter_b	cinquante	deux
+covid19	covid	dix-neuf
+3D	trois	letter_d
+abc123	letter_a	letter_b	letter_c	cent	vingt	trois
+MP3	letter_m	letter_p	trois
+2x3	deux	letter_x	trois
+x2	letter_x	deux
+4x4	quatre	letter_x	quatre
+...	
+Attends... non.	attends	non
+Quoi?!	quoi
+« Bonjour », dit-il.	bonjour	»	dit	il
+L'État	l	état
+Ste-Foy	ste	foy
+est	est
+Est	est
+EST	est
+m	letter_m
+ml	letter_m	letter_l
+cm	letter_c	letter_m
+kg	letter_k	letter_g
+zut	zut
+psst	letter_p	letter_s	letter_s	letter_t
+brr	letter_b	letter_r	letter_r
+Tchaïkovski	tchaïkovski
+Müller	muller
+señor	segnor
+Ångström	angstroem
+Øresund	oeresund
+straße	strasse
+sûr	sûr
+mûr	mûr
+dû	dû
+aîné	aîné
+naïf	naïf
+Joyeux Noël!	joyeux	noël
+Il a 21 ans et elle 81.	il	a	vingt	et	un	ans	et	elle	quatre	vingt	et	un
+Rendez-vous à 9h.	rendez	vous	à	neuf	heures
+Le 3e étage.	le	troisième	étage
+Page 12, ligne 3.	page	douze	ligne	trois
+Il est 1h.	il	est	un	heures
+C'est 1 000 $.	c	est	mille	$
+moins -5 degrés	moins	minus	cinq	degrés
+1 234 567,89 $	un	million	deux	cent	trente	quatre	mille	cinq	cent	soixante	sept	dollars	quatre	vingt	neuf	_cents
+12 345 et 678	douze	mille	trois	cent	quarante	cinq	et	six	cent	soixante	dix-huit
+Il y a 10 000 personnes et 2 enfants.	il	y	a	dix	mille	personnes	et	deux	enfants
+514 555-1234	cinq	un	quatre	cinq	cinq	cinq	un	deux	trois	quatre
+1 514 555-1234	un	cinq	un	quatre	cinq	cinq	cinq	un	deux	trois	quatre
+123 456	cent	vingt	trois	mille	quatre	cent	cinquante	six
+123 4567	quatre	mille	cinq	cent	soixante	sept
+1,5 km	un	virgule	cinq	kilomètres
+1,5 kg	un	virgule	cinq	kilogrammes
+Charles X	charles	dix
+Pie XII	pie	douze
+Napoléon III	napoléon	trois
+Grégoire XIII	grégoire	treize
+le roi Louis XVI	le	roi	louis	seize
+le pape Jean XXIII	le	pape	jean	vingt	trois
+la Section II	la	section	deux
+Apollo XIII	apollo	treize
+Star Trek V	star	trek	cinq
+école secondaire V	école	secondaire	cinq
+I	letter_i
+Ie	unième
+Ve	cinqième
+XXe siècle	vingtième	siècle
+XIXe	dix-neufième
+h.	letter_h
+1h	un	heures
+25h	vingt	cinq	heures
+30h	trente	letter_h
+14h3	quatorze	letter_h	trois
+3.5.2	trois	point	cinq	point	deux
+5,5 %	cinq	virgule	cinq	%
+1/4 de tasse	un	sur	quatre	de	tasse
+24/7	vingt	quatre	sur	sept
+a/b	a	slash	letter_b
+2-3	deux	à	trois
+2000-01	deux	mille	à	deux	mille	un
+2010-11	deux	mille	dix	à	onze
+rock'n'roll	rock	letter_n	roll
+presqu'île	presqu	île
+Mac OS	mac	letter_o	letter_s
+OS X	letter_o	letter_s	dix
+MS-DOS	letter_m	letter_s	letter_d	letter_o	letter_s
+pH	letter_p	letter_h
+kHz	letter_k	letter_h	letter_z
+GHz	letter_g	letter_h	letter_z
+10 Mo	dix	mo
+etc.	etc
+p.ex.	letter_p	point	ex
+c.-à-d.	letter_c	point	à	letter_d
+N.B.	letter_n	letter_b
+Jean-Pierre	jean	pierre
+Saint-Laurent	saint	laurent
+qu'est-ce que c'est	qu	est	ce	que	c	est
+jusqu'au bout	jusqu	au	bout
+l'hôpital	l	hôpital
+l'Hôtel de ville	l	hôtel	de	ville
+n'est-ce pas	n	est	ce	pas
+D'Artagnan	d	artagnan
+1 000 000 000	un	zéro	zéro	zéro	zéro	zéro	zéro	zéro	zéro	zéro
+999 999 999	neuf	cent	quatre	vingt	dix-neuf	million	neuf	cent	quatre	vingt	dix-neuf	mille	neuf	cent	quatre	vingt	dix-neuf
+2 000 000 000	deux	zéro	zéro	zéro	zéro	zéro	zéro	zéro	zéro	zéro
+4 294 967 297	un
+1-800-555-1234	un	huit	cent	cinq	cinq	cinq	un	deux	trois	quatre
++1 514	+	cinq	cent	quatorze
+100$	cent	$
+100%	cent	%
+50¢	cinquante	¢
+£5	£	cinq
+C++	letter_c	+	+
+A+	a	+
+R&D	letter_r	&	letter_d
+AT&T	letter_a	letter_t	&	letter_t
+e-mail	letter_e	mail
+e.g.	letter_e	letter_g
+o.k.	letter_o	letter_k
+O.K.	letter_o	letter_k
+vs.	letter_v	letter_s
+ç	letter_ç
+Ç	letter_ç
+É	letter_é
+Œ	Œ
+œ	œ
+€	€
+Ça va	ça	va
+ÇA VA	ça	va
+ÉTÉ	été
+HÔPITAL	letter_h	letter_ô	letter_p	letter_i	letter_t	letter_a	letter_l
+McDonald	mcdonald
+iPhone	iphone
+eBay	ebay
+blorf	blorf
+xkcd	letter_x	letter_k	letter_c	letter_d
+strng	letter_s	letter_t	letter_r	letter_n	letter_g
+tsktsk	letter_t	letter_s	letter_k	letter_t	letter_s	letter_k
+Xkcd	letter_x	letter_k	letter_c	letter_d
+Brr	letter_b	letter_r	letter_r
+Grzegorz	grzegorz
+j' arrive	letter_j	arrive
+c' est	letter_c	est
+Il a 3 ans, 4 mois et 2 jours.	il	a	trois	ans	quatre	mois	et	deux	jours
+Les années 80	les	années	quatre	vingt
+en 1999, puis en 2000	en	mille	neuf	cent	quatre	vingt	dix-neuf	puis	en	deux	mille
+du 5 au 10 mai	du	cinq	au	dix	mai
+le 2 mai 2005	le	deux	mai	deux	mille	cinq
+les 3/4 du temps	les	trois	sur	quatre	du	temps
+Il pèse 75,5 kg.	il	pèse	soixante	quinze	virgule	cinq	kilogrammes
+La température est de 25,5 degrés.	la	température	est	de	vingt	cinq	virgule	cinq	degrés
+Il est 23h59.	il	est	vingt	trois	heures	cinquante	neuf
+Le train part à 7h05.	le	train	part	à	sept	heures	zéro	cinq
+de 9h à 17h	de	neuf	heures	à	dix-sept	heures
+0h30	zéro	heures	trente
+00h00	zéro	zéro	heures	zéro	zéro
+2h	deux	heures
+12h	douze	heures
+24h	vingt	quatre	heures
+6H	six	heures
+une note de 8,5/10	une	note	de	huit	virgule	cinq	sur	dix
+75 %	soixante	quinze	%
+1 % des gens	un	%	des	gens
+3 000 $ par mois	trois	mille	$	par	mois
+Le prix est de 19,99 $.	le	prix	est	de	dix-neuf	dollars	quatre	vingt	dix-neuf	_cents
+Ça coûte 5 $.	ça	coûte	cinq	$
+5,00 $	cinq	dollars
+10 € par jour	dix	€	par	jour
+2,5 l	deux	virgule	cinq	litres
+0,5 l	zéro	virgule	cinq	litres
+1 l d'eau	un	litre	d	eau
+2 l de lait	deux	litres	de	lait
+mon numéro est le 555-1234	mon	numéro	est	le	cinq	cinq	cinq	un	deux	trois	quatre
+Appelez le (418) 555-0199.	appelez	le	quatre	un	huit	cinq	cinq	cinq	zéro	un	neuf	neuf
+123-4567	un	deux	trois	quatre	cinq	six	sept
+1234-5678	mille	deux	cent	trente	quatre	à	cinq	mille	six	cent	soixante	dix-huit
+12-34	douze	à	trente	quatre
+01-02	zéro	un	à	zéro	deux
+5 x 5	cinq	letter_x	cinq
+5x	cinq	letter_x
+x5	letter_x	cinq
+3e édition	troisième	édition
+2nd	2nd
+2de	deux	de
+1ers	un	ers
+1res	un	res
+2es	deux	es
+XVIIe siècle	dix-septième	siècle
+Louis XIV et Louis XV	louis	quatorze	et	louis	quinze
+Henri-IV	henri	quatre
+du roi Henri IV	du	roi	henri	quatre
+CHAPITRE IV	chapitre	quatre
+Chapitre II	chapitre	deux
+Partie III	partie	trois
+Livre I	livre	un
+Acte V, scène II	acte	cinq	scène	deux
+Volume X	volume	dix
+Fortran IV	fortran	quatre
+le Primaire II	le	primaire	deux
+Mac OS X Lion	mac	letter_o	letter_s	dix	lion
+le OS	le	letter_o	letter_s
+Windows XP	windows	letter_x	letter_p
+iOS	ios
+HTML5	letter_h	letter_t	letter_m	letter_l	cinq
+4G	quatre	letter_g
+3G	trois	letter_g
+Wi-Fi	wi	fi
+USB	letter_u	letter_s	letter_b
+TGV	letter_t	letter_g	letter_v
+PDG	letter_p	letter_d	letter_g
+OVNI	letter_o	letter_v	letter_n	letter_i
+FBI	letter_f	letter_b	letter_i
+CIA	letter_c	letter_i	letter_a
+UQAM	uqam
+SAQ	letter_s	letter_a	letter_q
+HEC	letter_h	letter_e	letter_c
+BMW	letter_b	letter_m	letter_w
+IBM	letter_i	letter_b	letter_m
+CN Tower	letter_c	letter_n	tower
+la STM et la SAQ	la	letter_s	letter_t	letter_m	et	la	letter_s	letter_a	letter_q
+ABC	letter_a	letter_b	letter_c
+Ok	ok
+OK	ok
+TV	letter_t	letter_v
+tv	letter_t	letter_v
+PC	letter_p	letter_c
+pc	letter_p	letter_c
+5 m	cinq	mètres
+1 m	un	mètre
+5m	cinq	mètres
+2,5 m	deux	virgule	cinq	mètres
+Je m'appelle Jean.	je	m	appelle	jean
+M'appelle	m	appelle
+M.Dupont	letter_m	point	dupont
+1 000 2 000	mille	deux	zéro	zéro	zéro
+12 34	douze	trente	quatre
+1, 234	un	deux	cent	trente	quatre
+2 1234 5678	mille	deux	cent	trente	quatre	cinq	mille	six	cent	soixante	dix-huit
+100 000,50 $	cent	mille	dollars	cinquante	_cents
+1234567890	un	deux	trois	quatre	cinq	six	sept	huit	neuf	zéro
+3000000000	trois	zéro	zéro	zéro	zéro	zéro	zéro	zéro	zéro	zéro
+2147483649	deux	un	quatre	sept	quatre	huit	trois	six	quatre	neuf
+Louis XIV.	louis	quatorze
+2ème	deux	ème
+3ème	trois	ème
+1ère	un	ère
+IIe	deuxième
+IIIe	troisième
+XXIe	vingt	et	unième
+Œuvre	Œ	uvre
+ŒUVRE	Œ	letter_u	letter_v	letter_r	letter_e
+St. Laurent	st	laurent
+Ste. Anne	ste	anne
+14 h 30	quatorze	heures	trente
+14 h	quatorze	heures
+1 h 30	un	heure	trente
+le 1 h	le	un	heure
+5 kg.	cinq	kilogrammes
+le kg	le	letter_k	letter_g
+un kg de sucre	un	letter_k	letter_g	de	sucre
+10 kPa	dix	kilopascals
+10 KPA	dix	letter_k	letter_p	letter_a
+3 min.	trois	minutes
+min.	min
+5 s.	cinq	secondes
+s.	letter_s
+1 s	un	seconde
+2 L	deux	litres
+L'eau	l	eau
+l'	letter_l
+L	letter_l
+2 cm	deux	centimètres
+1 cm	un	centimètre
+1,5 cm	un	virgule	cinq	centimètres
+10 mg	dix	milligrammes
+5 ml	cinq	millilitres
+5 mL	cinq	millilitres
+20 g/km	vingt	letter_g	slash	letter_k	letter_m
+120 km/h.	cent	vingt	kilomètres	à	l	heure
+km/h et	kilomètres	à	l	heure	et
+le km	le	letter_k	letter_m
+le g	le	letter_g
+5 lb	cinq	livres
+5 pi	cinq	pieds
+5 mi	cinq	milles
+mi-temps	mi	temps
+5-6	cinq	à	six
+5 - 6	cinq	six
+10 à 20	dix	à	vingt
+3 x 4 = 12	trois	letter_x	quatre	=	douze
+2 + 2	deux	+	deux
+4 / 2	quatre	slash	deux
+100 / 2	cent	slash	deux
+A-1	a	un
+B-52	letter_b	cinquante	deux
+Section 5	section	cinq
+Article 12	article	douze
+Il y a 1 000 000 de personnes.	il	y	a	un	million	de	personnes
+Il y a 1000000 de personnes.	il	y	a	un	million	de	personnes
+Le 1er mai 1886.	le	1er	mai	mille	huit	cent	quatre	vingt	six
+les 10 et 11 juin	les	dix	et	onze	juin
+12,345	douze	virgule	trois	cent	quarante	cinq
+1,2,3	un	,	deux	virgule	trois
+1,234,567	un	,	deux	cent	trente	quatre	virgule	cinq	cent	soixante	sept
+0,05	zéro	virgule	zéro	cinq
+0,	zéro
+,	,
+,,	,
+.
+. .
+a.	a
+a.b	letter_a	letter_b
+a.b.c	letter_a	letter_b	letter_c
+www.google.com	www	point	google	point	com
+google.com	google	point	com
+info@gmail.com	info	`	letter_g	letter_m	letter_a	letter_i	letter_l	point	com
+jean.dupont@exemple.ca	jean	point	dupont	`	exemple	point	ca
+C:\fichier	letter_c	:	|	fichier
+fichier.txt	fichier	point	letter_t	letter_x	letter_t
+version 2.0	version	deux	point	zéro
+v2	letter_v	deux
+v2.0	letter_v	deux	point	zéro
+3,5/5	trois	virgule	cinq	sur	cinq
+***1/2	trois	étoiles	et	demi
+****	quatre	étoiles
+*1/2	une	étoile	et	demi
+1/2*	un	slash	deux	*
+Allô?	allô
+Ô Canada	ô	canada
+y a-t-il	y	a	t-il
+a-t-on	a	t-on
+dis-moi	dis	moi
+dis-le-lui	dis	le	lui
+viens-tu	viens	tu
+peux-tu	peux	tu
+sais-tu	sais	tu
+pensez-y	pensez	y
+vas-y	vas	y
+allons-y	allons	y
+donnez-m'en	donnez	letter_m	en
+c'est-à-dire	c	est	à	dire
+quelqu'un	quelqu	un
+aujourd'hui	aujourd	hui
+prud'homme	prud	homme
+entr'ouvert	entr	ouvert
+l'un l'autre	l	un	l	autre
+s'il te plaît	s	il	te	plaît
+S'il vous plaît	s	il	vous	plaît
+Qu'est-ce	qu	est	ce
+J'y vais	j	y	vais
+Il n'y a pas	il	n	y	a	pas
+N'importe	n	importe
+Jusqu'ici	jusqu	ici
+Puisqu'il	puisqu	il
+Quoiqu'il	quoiqu	il
+L'Oréal	l	oréal
+D'Amours	d	amours
+O'Brien	o	brien
+O'Neil	o	neil
+McGill	mcgill
+MacDonald	macdonald
+DeGaulle	degaulle
+LeBlanc	leblanc
+Fortin	fortin
+Gagnon	gagnon
+Bouchard	bouchard
+Côté	côté
+Lévesque	lévesque
+Trois-Rivières	trois	rivières
+Saint-Jean-sur-Richelieu	saint	jean	sur	richelieu
+Rivière-du-Loup	rivière	du	loup
+Québec	québec
+QUÉBEC	letter_q	letter_u	letter_é	letter_b	letter_e	letter_c
+Montréal	montréal
+MONTRÉAL	letter_m	letter_o	letter_n	letter_t	letter_r	letter_é	letter_a	letter_l
+450 514 555-1234	quatre	cent	cinquante	cinq	un	quatre	cinq	cinq	cinq	un	deux	trois	quatre
+1 450 514 555-1234	mille	quatre	cent	cinquante	cinq	un	quatre	cinq	cinq	cinq	un	deux	trois	quatre
+Composez le 1 800 555-1234.	composez	le	un	huit	zéro	zéro	cinq	cinq	cinq	un	deux	trois	quatre
+blik	blik
+sprot	sprot
+kwarf	kwarf
+aaaa	aaaa
+ptarmigan	ptarmigan
+knout	knout
+tsunami	tsunami
+gnome	gnome
+pneu	pneu
+psy	psy
+zzz	letter_z	letter_z	letter_z
+hmm	letter_h	letter_m	letter_m
+mmm	letter_m	letter_m	letter_m
+shh	letter_s	letter_h	letter_h
+pfft	letter_p	letter_f	letter_f	letter_t
+grrr	letter_g	letter_r	letter_r	letter_r
+ouf	ouf
+bof	bof
+yo	yo
+wow	wow
+yeah	yeah
+spa	spa
+scrabble	scrabble
+strudel	strudel
+schnaps	schnaps
+kvetch	kvetch
+ngai	letter_n	letter_g	letter_a	letter_i
+nkosi	letter_n	letter_k	letter_o	letter_s	letter_i
+dwarf	dwarf
+thwack	letter_t	letter_h	letter_w	letter_a	letter_c	letter_k
+phlegm	phlegm
+rhythm	rhythm
+gypsy	gypsy
+lynx	lynx
+myrrh	letter_m	letter_y	letter_r	letter_r	letter_h
+crwth	letter_c	letter_r	letter_w	letter_t	letter_h
+cwm	letter_c	letter_w	letter_m
+tsk	letter_t	letter_s	letter_k
+ptui	ptui
+Blik Sprot	blik	sprot
+LE CHAT XKCD MANGE	le	chat	letter_x	letter_k	letter_c	letter_d	mange
+XKCD	letter_x	letter_k	letter_c	letter_d
+BLIK	letter_b	letter_l	letter_i	letter_k
+LE BLIK	le	blik
+Zorglub	zorglub
+zorglub	zorglub
+Zbigniew	zbigniew
+Wojciech	wojciech
+Ljubljana	ljubljana
+Dmitri	dmitri
+Pskov	pskov
+Grzybowski	grzybowski
+Vladivostok	vladivostok
+Schwarzenegger	schwarzenegger
+Le premier ministre a annoncé hier une hausse de 2,5 % des tarifs.	le	premier	ministre	a	annoncé	hier	une	hausse	de	deux	virgule	cinq	%	des	tarifs
+Le Canada compte environ 38 000 000 d'habitants.	le	canada	compte	environ	trente	huit	million	d	habitants
+La réunion aura lieu le 15 mars 2024 à 14h30, salle 201.	la	réunion	aura	lieu	le	quinze	mars	deux	mille	vingt	quatre	à	quatorze	heures	trente	salle	deux	cent	un
+Selon l'ONU, plus de 700 millions de personnes vivent avec moins de 2 $ par jour.	selon	l	onu	plus	de	sept	cent	millions	de	personnes	vivent	avec	moins	de	deux	$	par	jour
+Le CH a gagné 4 à 2 contre les Bruins de Boston.	le	ch	a	gagné	quatre	à	deux	contre	les	bruins	de	boston
+Appelez au 418 555-1234 ou écrivez à info@exemple.ca.	appelez	au	quatre	un	huit	cinq	cinq	cinq	un	deux	trois	quatre	ou	écrivez	à	info	`	exemple	point	ca
+Le vol AC 870 part de Montréal à 18h45.	le	vol	letter_a	letter_c	huit	cent	soixante	dix	part	de	montréal	à	dix-huit	heures	quarante	cinq
+Il a couru le 100 m en 9,58 secondes.	il	a	couru	le	cent	mètres	en	neuf	virgule	cinquante	huit	secondes
+Ajoutez 250 ml de lait et 2 c. à soupe de sucre.	ajoutez	deux	cent	cinquante	millilitres	de	lait	et	deux	letter_c	à	soupe	de	sucre
+La vitesse est limitée à 50 km/h en ville.	la	vitesse	est	limitée	à	cinquante	kilomètres	à	l	heure	en	ville
+Louis XIV régna de 1643 à 1715.	louis	quatorze	régna	de	mille	six	cent	quarante	trois	à	mille	sept	cent	quinze
+Elle habite au 1234, rue Sainte-Catherine Ouest, app. 5.	elle	habite	au	mille	deux	cent	trente	quatre	rue	sainte	catherine	ouest	letter_a	letter_p	letter_p	cinq
+Le Dr Tremblay et Mme Gagnon sont arrivés.	le	dr	tremblay	et	mme	gagnon	sont	arrivés
+Il était 23h et la ville dormait.	il	était	vingt	trois	heures	et	la	ville	dormait
+C'était le XIXe siècle, l'époque de Napoléon III.	c	était	le	dix-neufième	siècle	l	époque	de	napoléon	trois
+Victor Hugo a écrit Les Misérables en 1862.	victor	hugo	a	écrit	les	misérables	en	mille	huit	cent	soixante	deux
+Le prix du pétrole a chuté de 3,2 $ le baril.	le	prix	du	pétrole	a	chuté	de	trois	virgule	deux	$	le	baril
+On a vendu 1 200 000 exemplaires.	on	a	vendu	un	million	deux	cent	mille	exemplaires
+Le score final : 3-2.	le	score	final	:	trois	à	deux
+Ouvert de 9h à 17h, du lundi au vendredi.	ouvert	de	neuf	heures	à	dix-sept	heures	du	lundi	au	vendredi
+Température : -15 °C ressentie -25.	température	:	minus	quinze	°	letter_c	ressentie	minus	vingt	cinq
+Le paquet pèse 1,5 kg et mesure 30 cm.	le	paquet	pèse	un	virgule	cinq	kilogrammes	et	mesure	trente	centimètres
+Rendez-vous au km 42.	rendez	vous	au	letter_k	letter_m	quarante	deux
+Il faut 3 h 30 pour y aller.	il	faut	trois	heures	trente	pour	y	aller
+Elle a obtenu 95 % à l'examen.	elle	a	obtenu	quatre	vingt	quinze	%	à	l	examen
+La 2e Guerre mondiale.	la	deuxième	guerre	mondiale
+Le 1er ministre.	le	1er	ministre
+Le 21e siècle.	le	vingt	et	unième	siècle
+Le Pape François.	le	pape	françois
+Jean-Paul II est venu au Québec en 1984.	jean	paul	deux	est	venu	au	québec	en	mille	neuf	cent	quatre	vingt	quatre
+Le Titanic a coulé en 1912.	le	titanic	a	coulé	en	mille	neuf	cent	douze
+Les Jeux olympiques de 1976.	les	jeux	olympiques	de	mille	neuf	cent	soixante	seize
+Le bureau 3-104.	le	bureau	trois	à	cent	quatre
+L'article 15.3 du règlement.	l	article	quinze	point	trois	du	règlement
+Version 10.15.7	version	dix	point	quinze	point	sept
+Le code postal est H2X 1Y4.	le	code	postal	est	letter_h	deux	letter_x	un	y	quatre
+Mon NAS est 123 456 789.	mon	letter_n	letter_a	letter_s	est	cent	vingt	trois	million	quatre	cent	cinquante	six	mille	sept	cent	quatre	vingt	neuf
+Il a gagné 1 000 000 $ à la loterie.	il	a	gagné	un	million	$	à	la	loterie
+Le PIB a augmenté de 0,3 %.	le	letter_p	letter_i	letter_b	a	augmenté	de	zéro	virgule	trois	%
+Elle a 2 enfants : Marie, 5 ans, et Paul, 3 ans.	elle	a	deux	enfants	:	marie	cinq	ans	et	paul	trois	ans
+Le magasin ferme à 21h.	le	magasin	ferme	à	vingt	et	un	heures
+Il est minuit et 5.	il	est	minuit	et	cinq
+1, 2, 3, partez!	un	deux	trois	partez
+A, B, C.	a	letter_b	letter_c
+Le chapitre 3, page 45.	le	chapitre	trois	page	quarante	cinq
+p. 45-47	letter_p	quarante	cinq	à	quarante	sept
+pp. 12	letter_p	letter_p	douze
+Vol. 3	vol	trois
+No 5	no	cinq
+no 5	no	cinq
+n° 5	n°	cinq
+50e anniversaire	cinquantième	anniversaire
+100e anniversaire	centième	anniversaire
+le 3e millénaire	le	troisième	millénaire
+au 1er étage	au	1er	étage
+la Ve République	la	cinqième	république
+les années 1960	les	années	mille	neuf	cent	soixante
+les années 60	les	années	soixante
+dans les années '60	dans	les	années	soixante
+'60	soixante
+l'an 2000	l	an	deux	mille
+en l'an 2000	en	l	an	deux	mille
+de 1 à 10	de	un	à	dix
+Il fait 25° dehors.	il	fait	vingt	cinq	°	dehors
+25°C	vingt	cinq	°	letter_c
+L'eau bout à 100 °C.	l	eau	bout	à	cent	°	letter_c
+5'10"	cinq	dix
+6 pieds 2 pouces	six	pieds	deux	pouces
+3/4 de pouce	trois	sur	quatre	de	pouce
+1/3	un	sur	trois
+2/3	deux	sur	trois
+1/8	un	sur	huit
+10/10	dix	sur	dix
+100/100	cent	sur	cent
+3:2	trois	:	deux
+12:30	douze	:	trente
+le ratio 16:9	le	ratio	seize	:	neuf
+#	#
+#1	#	un
+#5	#	cinq
+# 5	#	cinq
+#hashtag	#	hashtag
+C#	letter_c	#

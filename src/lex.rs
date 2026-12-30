@@ -210,9 +210,18 @@ pub enum Token {
     Word(String),
     /// Punctuation that ends a phrase; `true` for sentence-final. The second
     /// field is the mark itself, empty when the break was predicted rather than
-    /// punctuated -- only the part-of-speech tagger reads it.
+    /// punctuated.
     Break(bool, String),
+    /// A token's prepunctuation (before its first word) or punctuation (after
+    /// its last), whole: `,"`, `?!`, `...`. Only the part-of-speech tagger
+    /// reads these, as tokens of their own, break or no break.
+    Mark(String),
 }
+
+/// The tagger tokens the engine does not count as words when it gives the tags
+/// back (ceplang_en.dll @0x54300).
+const TAGGER_MARKS: [&str; 15] =
+    ["\"", "'", "`", ".", ",", ":", ";", "!", "?", "(", ")", "{", "}", "[", "]"];
 
 /// A tag per word of `toks`, `None` wherever the engine would not have tagged.
 ///
@@ -228,28 +237,29 @@ fn utterance_tags(pos: &crate::postag::PosTag, toks: &[Token]) -> Vec<Option<Str
         let toks: Vec<&str> = run.iter().map(|(t, _)| t.as_str()).collect();
         let words: Vec<&str> = run.iter().filter(|(_, w)| *w).map(|(t, _)| t.as_str()).collect();
         match pos.tag_tokens_if_triggered(&toks, &words) {
-            Some(tags) => out.extend(
-                tags.into_iter().zip(run.iter()).filter(|(_, (_, w))| *w).map(|(t, _)| Some(t)),
-            ),
+            // ceplang_en.dll @0x53954 hands the tags back in order, skipping a
+            // token only if it is one of these marks: any other, "..." or `,"`,
+            // takes the next word's tag, and every word after it is a tag late
+            Some(tags) => {
+                let mut kept = tags.into_iter().zip(&toks)
+                    .filter(|(_, t)| !TAGGER_MARKS.contains(t))
+                    .map(|(tag, _)| Some(tag));
+                out.extend((0..words.len()).map(|_| kept.next().flatten()));
+            }
             None => out.extend(std::iter::repeat(None).take(words.len())),
         }
         run.clear();
     };
+    // what the engine's tagger is given, captured by _out/pos_tokens.py: each
+    // word, with its token's prepunctuation and punctuation beside it
     for t in toks {
         match t {
             Token::Word(w) => run.push((w.clone(), true)),
-            Token::Break(hard, mark) => {
-                if !mark.is_empty() {
-                    run.push((mark.clone(), false));
-                }
-                if *hard {
-                    flush(&mut run, &mut out);
-                }
-            }
+            Token::Mark(m) => run.push((m.clone(), false)),
+            Token::Break(true, _) => flush(&mut run, &mut out),
+            Token::Break(false, _) => {}
         }
     }
-    // the last utterance has no trailing break, so its full stop is assumed
-    run.push((".".to_string(), false));
     flush(&mut run, &mut out);
     out
 }
@@ -373,7 +383,14 @@ pub fn text_to_phones_marked(
 ) -> (Vec<Phone>, Vec<crate::markup::Ctl>, Vec<(String, Source)>, Vec<String>) {
     let (toks, marks, lead) =
         crate::norm::normalize_marked(m, style, |w| cep.lookup(w).is_some());
-    phones_from_tokens(cep, pos, toks, &marks, lead)
+    let (mut out, ctls, guessed, missing) = phones_from_tokens(cep, pos, toks, &marks, lead);
+    // the engine gave up with an utterance open: it never synthesises that one
+    if m.aborted.is_some() {
+        let mut u = crate::speak::utterances(&out);
+        u.pop();
+        out = u.concat();
+    }
+    (out, ctls, guessed, missing)
 }
 
 /// swift.dll's `default_lexical_insertion` @0x14380 for a word whose phones are
@@ -532,6 +549,7 @@ fn phones_from_tokens(
                     out.push(Phone::pause());
                 }
             }
+            Token::Mark(_) => {}
         }
     }
     if !matches!(out.last(), Some(p) if p.phone == "pau") {
@@ -585,6 +603,7 @@ pub fn text_to_phones_styled(
                     out.push(Phone::pause());
                 }
             }
+            Token::Mark(_) => {}
         }
     }
     if !matches!(out.last(), Some(p) if p.phone == "pau") {

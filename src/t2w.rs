@@ -423,12 +423,54 @@ const SECTION_WORDS: [&str; 14] = [
 
 // ------------------------------------------------------------------- rules
 
+/// fn_046f68, which the prologue runs before downcasing: Latin-1 letters to
+/// ASCII, keeping their case, some as two letters. `é` is left alone (the
+/// letter-to-sound model has a tree for it), as are `Ð Þ × ÷`; `ÿ` is never
+/// seen, the tokenizer having stopped at it. cp1252's right quote 0x92 (`’`,
+/// which arrives here as U+2019) is an apostrophe.
+pub(crate) fn deaccent(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        out.push_str(match c {
+            'À' | 'Á' | 'Â' | 'Ã' => "A",
+            'Ä' | 'Æ' => "AE",
+            'Å' | 'ò' | 'ó' | 'ô' | 'õ' => "o",
+            'Ç' => "S",
+            'È' | 'É' | 'Ê' | 'Ë' => "E",
+            'Ì' | 'Í' | 'Î' | 'Ï' => "I",
+            'Ñ' => "NY",
+            'Ò' | 'Ó' | 'Ô' | 'Õ' => "O",
+            'Ö' | 'Ø' => "ER",
+            'Ù' | 'Ú' | 'Û' | 'Ü' => "U",
+            'Ý' => "EE",
+            'ß' => "SS",
+            'à' | 'á' | 'â' | 'ã' => "a",
+            'ä' | 'æ' => "ae",
+            'å' => "o",
+            'ç' => "s",
+            'è' | 'ê' | 'ë' => "e",
+            'ì' | 'í' | 'î' | 'ï' => "i",
+            'ð' | 'þ' => "th",
+            'ñ' => "ny",
+            'ö' | 'ø' => "er",
+            'ù' | 'ú' | 'û' | 'ü' => "u",
+            'ý' | 'ÿ' => "ee",
+            '\u{92}' | '\u{2019}' => "'",
+            _ => {
+                out.push(c);
+                continue;
+            }
+        });
+    }
+    out
+}
+
 fn t2w(cx: &Cx, i: usize, name: &str, depth: usize) -> Vec<Word> {
     // the engine has no limit; this only stops a pathological token
     if name.is_empty() || depth > 256 {
         return Vec::new();
     }
-    let lower = name.to_ascii_lowercase();
+    let lower = deaccent(name).to_ascii_lowercase();
     // the prologue: a token with an nsw goes to the say-as expander first,
     // and whatever it cannot say falls through to the rules
     let nsw = cx.nsw(i);

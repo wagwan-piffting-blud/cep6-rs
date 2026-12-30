@@ -1,14 +1,15 @@
 //! `ceplex_us_postlex`: the reductions Cepstral applies after lexicon lookup.
 //!
-//! ceplex_us.dll @0x1dac runs three passes. The first (@0x18dc) handles the
-//! clitics `'s`, `'ve`, `'ll` and `'d`, which our tokenizer never produces as
-//! separate words; the other two are here.
+//! ceplex_us.dll @0x1dac runs three passes, all here: the clitics `'s`, `'ve`,
+//! `'ll` and `'d` (@0x18dc), which the text rules split off their word, then
+//! "the" and the function words.
 //!
 //! Without them the front end says `dh i1` for "the" and `ey1` for "a" wherever
 //! the engine says `dh ah0` and `ah0`, and since `lisp_phone_nameid` and the
 //! syllable stress both change, the error spreads into six target-cost columns
 //! and the two syllables on either side.
 
+use crate::phoneset;
 use crate::rules::{syl_boundary, Phone};
 
 /// Words whose last syllable loses its stress, ceplex_us.dll RVA 0x368d0.
@@ -44,10 +45,55 @@ fn word_spans(phones: &[Phone]) -> Vec<(usize, usize)> {
     out
 }
 
-/// Apply the two reductions in place.
+/// Apply the three passes in place.
 pub fn apply(phones: &mut Vec<Phone>) {
+    clitics(phones);
     reduce_the(phones);
     destress_function_words(phones);
+}
+
+/// ceplex_us.dll @0x18dc, flite's `fix_apostrophe_s` widened. `'s` (the
+/// addenda's `z`) takes a schwa after a fricative or affricate not placed in
+/// "dbglr" (so after s, z, sh, zh, ch, jh) and is `s` after any other voiceless
+/// segment, a pause included; `'ve`, `'ll` and `'d` take a schwa after a
+/// consonant. The first segment is never looked at.
+fn clitics(phones: &mut Vec<Phone>) {
+    let mut i = 1;
+    while i < phones.len() {
+        let prev = phones[i - 1].phone.clone();
+        let first = |s: &str| s.chars().next().unwrap_or('\0');
+        let schwa = match word_of(&phones[i]) {
+            Some("'s") => {
+                if "fa".contains(first(phoneset::ctype(&prev)))
+                    && !"dbglr".contains(first(phoneset::cplace(&prev)))
+                {
+                    true
+                } else {
+                    if phoneset::cvox(&prev) == "-" {
+                        phones[i].phone = "s".into();
+                    }
+                    false
+                }
+            }
+            Some("'ve" | "'ll" | "'d") => phoneset::vc(&prev) == "-",
+            _ => false,
+        };
+        if schwa {
+            let s = &phones[i];
+            let ah = Phone {
+                phone: "ah".into(),
+                stress: 0,
+                word: s.word.clone(),
+                word_id: s.word_id,
+                syl_end: s.syl_end.map(|_| false),
+                dur: None,
+                held: false,
+            };
+            phones.insert(i, ah);
+            i += 1;
+        }
+        i += 1;
+    }
 }
 
 /// ceplex_us.dll @0x1adc. The vowel of "the" is `i` in the lexicon; it becomes

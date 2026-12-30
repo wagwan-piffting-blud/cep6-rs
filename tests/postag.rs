@@ -5,10 +5,13 @@
 //! line, its words, then the Penn tag the engine gave each of them, or `-` for
 //! an utterance the engine did not tag at all.
 //!
-//! Both halves are checked. The gate -- does the tagger run -- has to be exact,
+//! `pos_tags4.txt` is the same from the engine under Wine
+//! (`_out/gen_pos_capture.py`).
+//!
+//! Both halves are checked, and both exactly. The gate -- does the tagger run --
 //! because tagging a sentence the engine left alone would change output that is
-//! currently bit-identical. The model is a statistical classifier and is scored
-//! against a floor instead.
+//! currently bit-identical; the tags, because the tagger is now the engine's
+//! own decode, transitions and lookahead included.
 //!
 //! Needs CEPS_VOICE_ROOT and the captures; skips silently otherwise.
 
@@ -49,6 +52,11 @@ fn all() -> Option<Vec<Row>> {
     let mut rows = capture("pos_tags.txt")?;
     rows.extend(capture("pos_tags2.txt")?);
     rows.extend(capture("pos_tags3.txt")?);
+    // under Wine: homographs first in the sentence, sentences too short to
+    // tag, and every kind of punctuation the tagger sees
+    if let Some(r) = capture("pos_tags4.txt") {
+        rows.extend(r);
+    }
     Some(rows)
 }
 
@@ -97,7 +105,7 @@ fn the_gate_matches_the_engine_exactly() {
 /// whether the tagger sees the sentence's commas.
 ///
 /// These captures are homographs in frames built to force the decision both
-/// ways, so this is an adversarial floor and not a typical rate.
+/// ways.
 #[test]
 fn tags_agree_with_the_engine() {
     let Some(p) = postag() else { return };
@@ -119,7 +127,7 @@ fn tags_agree_with_the_engine() {
             n += 1;
             match got {
                 Some(g) if want.eq_ignore_ascii_case(g) => ok += 1,
-                Some(g) => bad.push(format!("{w} engine {want} ours {g}")),
+                Some(g) => bad.push(format!("{w} engine {want} ours {g} in {sentence:?}")),
                 None => bad.push(format!("{w} engine {want} ours untagged")),
             }
         }
@@ -128,7 +136,11 @@ fn tags_agree_with_the_engine() {
     assert!(n > 1300, "only {n} tagged words checked");
     let pct = 100.0 * ok as f64 / n as f64;
     println!("{ok}/{n} tags agree ({pct:.1}%), {skew} sentences skipped");
-    assert!(pct >= 94.0, "only {ok}/{n} tags agree ({pct:.1}%): {}",
+    if std::env::var("CEPS_POS_ALL").is_ok() {
+        println!("{}", bad.join("\n"));
+    }
+    // the tagger is the engine's lapos decode, so every tag has to agree
+    assert!(bad.is_empty(), "only {ok}/{n} tags agree ({pct:.1}%): {}",
             bad.iter().take(12).cloned().collect::<Vec<_>>().join(" | "));
 }
 

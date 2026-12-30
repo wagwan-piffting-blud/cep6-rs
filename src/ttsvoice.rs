@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 
 use crate::ceplex::CepLex;
 use crate::postag::PosTag;
-use crate::render::Options;
+use crate::render::{FrontEnd, Options};
 use crate::Voice;
 
 pub const ENGINE: &str = "cep6";
@@ -80,14 +80,14 @@ impl Params {
         }
     }
 
-    fn options(&self, spanish: bool) -> Options {
+    fn options(&self, fe: FrontEnd) -> Options {
         Options {
             rate: self.rate,
             pitch_shift: 2f32.powf(self.pitch / 20.0),
             volume: self.volume,
-            spanish,
             ..Options::default()
         }
+        .front_end(fe)
     }
 }
 
@@ -370,16 +370,18 @@ fn le_bytes(pcm: &[i16]) -> Vec<u8> {
     pcm.iter().flat_map(|s| s.to_le_bytes()).collect()
 }
 
-/// Render plain `text`, handing over the audio an utterance at a time. A
-/// panic in the engine comes back as an error.
-fn render(v: &Voice, spanish: bool, packs: &Packs, text: &str, p: Params, each: &mut dyn FnMut(&[i16]))
-    -> Result<(), String>
+/// Render `text`, plain or (with `ssml`) as `swift` reads its input, handing
+/// over the audio an utterance at a time. A panic in the engine comes back as
+/// an error.
+fn render(v: &Voice, fe: FrontEnd, ssml: bool, packs: &Packs, text: &str, p: Params,
+          each: &mut dyn FnMut(&[i16]))
+    -> Result<crate::render::Report, String>
 {
-    let o = p.options(spanish);
+    let o = Options { ssml, ..p.options(fe) };
     match std::panic::catch_unwind(AssertUnwindSafe(|| {
         crate::render::render_each(v, &packs.cep, packs.pos.as_ref(), text, &o, |pcm| each(pcm))
     })) {
-        Ok(Ok(_)) => Ok(()),
+        Ok(Ok(r)) => Ok(r),
         Ok(Err(e)) => Err(e.to_string()),
         Err(_) => Err("the engine failed on this text".to_string()),
     }
@@ -427,10 +429,10 @@ fn speak(roots: &[PathBuf], id: &str, p: Params, wav: bool, host: &Host) -> i32 
         Ok(v) => v,
         Err(e) => return fail(e),
     };
-    let spanish = crate::es::voice_is_spanish(&f.dir);
+    let fe = FrontEnd::of(&f.dir);
     let mut pcm: Vec<i16> = Vec::new();
     let mut failed: Option<std::io::Error> = None;
-    let rendered = render(&v, spanish, &packs, &text, p, &mut |chunk| {
+    let rendered = render(&v, fe, false, &packs, &text, p, &mut |chunk| {
         if wav {
             pcm.extend_from_slice(chunk);
         } else if failed.is_none() {
@@ -454,9 +456,10 @@ fn speak(roots: &[PathBuf], id: &str, p: Params, wav: bool, host: &Host) -> i32 
 
 /// What `cep6 [--voice V] "text"` speaks: `voice` by id, name or folder (any
 /// case), else the first voice found, in `extra` and the default places; the
-/// samples and their rate, as `--ttsvoice speak` renders them.
+/// samples, their rate, and what the reader has to say about the markup. The
+/// text is read as `swift` reads it by default, as SSML.
 pub fn speak_text(extra: &[PathBuf], voice: Option<&str>, rate: f64, pitch: f64, volume: f64, text: &str, host: &Host)
-    -> Result<(Vec<i16>, u32), String>
+    -> Result<(Vec<i16>, u32, Vec<String>), String>
 {
     let mut roots = extra.to_vec();
     roots.extend(crate::install::default_roots(&host.roots));
@@ -483,10 +486,21 @@ pub fn speak_text(extra: &[PathBuf], voice: Option<&str>, rate: f64, pitch: f64,
     };
     let packs = (host.packs)()?;
     let v = open(&f.dir)?;
-    let spanish = crate::es::voice_is_spanish(&f.dir);
+    let fe = FrontEnd::of(&f.dir);
     let mut pcm = Vec::new();
-    render(&v, spanish, &packs, text, Params::new(rate, pitch, volume), &mut |c| pcm.extend_from_slice(c))?;
-    Ok((pcm, v.sps))
+    let r = render(&v, fe, true, &packs, text, Params::new(rate, pitch, volume),
+                   &mut |c| pcm.extend_from_slice(c))?;
+    let mut notes: Vec<String> = Vec::new();
+    if !r.unknown.is_empty() {
+        notes.push(format!("skipped unknown tags (their text is read): {}", r.unknown.join(", ")));
+    }
+    if !r.ignored.is_empty() {
+        notes.push(format!("not done: {}", r.ignored.join(", ")));
+    }
+    if let Some(a) = r.aborted {
+        notes.push(format!("{a}: the engine stops here, and so does this"));
+    }
+    Ok((pcm, v.sps, notes))
 }
 
 // -------------------------------------------------------------------- serve
@@ -522,8 +536,8 @@ fn serve(roots: &[PathBuf], host: &Host) -> i32 {
     let mut out = BufWriter::new(std::io::stdout().lock());
     let mut found = discover(roots);
     let mut packs: Option<Packs> = None;
-    // the voice in use, with its id and whether it is Spanish
-    let mut open_voice: Option<(String, Voice, bool)> = None;
+    // the voice in use, with its id and the front end it was built for
+    let mut open_voice: Option<(String, Voice, FrontEnd)> = None;
 
     loop {
         let mut line = Vec::new();
@@ -584,7 +598,7 @@ fn reply(
     found: &mut Vec<Found>,
     roots: &[PathBuf],
     packs: &mut Option<Packs>,
-    open_voice: &mut Option<(String, Voice, bool)>,
+    open_voice: &mut Option<(String, Voice, FrontEnd)>,
     host: &Host,
     out: &mut impl Write,
 ) -> Result<(), Error> {
@@ -598,9 +612,9 @@ fn reply(
         // drop the old voice before reading the new one
         *open_voice = None;
         let v = open(&f.dir).map_err(Error::Request)?;
-        *open_voice = Some((req.id.clone(), v, crate::es::voice_is_spanish(&f.dir)));
+        *open_voice = Some((req.id.clone(), v, FrontEnd::of(&f.dir)));
     }
-    let Some((_, v, spanish)) = open_voice.as_ref() else { unreachable!() };
+    let Some((_, v, fe)) = open_voice.as_ref() else { unreachable!() };
     if text.trim().is_empty() {
         return frame(out, b'F', &v.sps.to_le_bytes()).map_err(Error::Io);
     }
@@ -611,7 +625,7 @@ fn reply(
 
     frame(out, b'F', &v.sps.to_le_bytes()).map_err(Error::Io)?;
     let mut failed: Option<std::io::Error> = None;
-    let rendered = render(v, *spanish, packs, text, req.params, &mut |chunk| {
+    let rendered = render(v, *fe, false, packs, text, req.params, &mut |chunk| {
         if failed.is_some() {
             return;
         }
@@ -626,5 +640,5 @@ fn reply(
     if let Some(e) = failed {
         return Err(Error::Io(e));
     }
-    rendered.map_err(Error::Request)
+    rendered.map(|_| ()).map_err(Error::Request)
 }

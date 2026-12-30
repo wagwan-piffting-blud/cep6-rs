@@ -129,11 +129,14 @@ speech, or writes it when the last word is a `.wav` file (or `-o FILE`, `-`
 for standard output). `--voice` takes a voice's name, id or folder; without
 it, the first voice found speaks (`CEPS_VOICE_ROOT`, `voices` beside `cep6`,
 the Cepstral install, `--voices DIR`). `--rate` and `--pitch` go from -10 to
-10 and `--volume` from 0 to 100.
+10 and `--volume` from 0 to 100. Like the engine's own `swift` command, it
+reads its input as Swift SSML (see `--ssml` below), so tags act and plain
+text is spoken as `swift` speaks it.
 
 ```sh
 cep6 --voice David "Hello, this is David."              # plays it
 cep6 --voice Allison --rate 2 "Hello, this is Allison." hello.wav
+cep6 --voice William "Gila: <phoneme ph='h i1 l ah0'>Gila</phoneme>" gila.wav
 ```
 
 A command word after the voice (`cep6 David text ...`) picks the second form.
@@ -149,6 +152,7 @@ Options (after the command's arguments, in any order):
 | Option | Meaning |
 |---|---|
 | `--markup` | Read the input as SSML or SAPI XML, so tags act instead of being spoken. See [Markup](#markup-ssml-and-sapi-xml). |
+| `--ssml` | Read the input as the `swift` command does by default: Swift SSML through the engine's own reader, which accepts any text. See [swift's own reading](#swifts-own-reading---ssml). |
 | `--rate N` | Speaking rate as in SAPI's `SpVoice.Rate`, -10 (slowest) to 10 (fastest); 0 is normal. |
 | `--wpm N` | Speaking rate in words per minute, set directly (170 is normal). |
 | `--pitch-shift F` | Pitch multiplier, e.g. `1.1` for 10% higher, `0.9` for 10% lower. |
@@ -209,8 +213,43 @@ Notes on the less obvious ones:
   engine, and here too: it never changes volume.
 - **SAPI `<spell>`** is read at the default rate, pitch and volume, even
   inside other SAPI tags. That is the original engine's behaviour.
-- `<sub>` and `<audio>` are not supported; their text is kept and spoken, and
-  `cep6` says so.
+- `<sub>` and `<audio>` are not supported here; their text is kept and
+  spoken, and `cep6` says so. `--ssml` does both.
+
+### swift's own reading (`--ssml`)
+
+`--ssml`, and the plain `cep6 "text"` form, read text exactly as the engine's
+`swift` command does by default: through swift.dll's SSML reader rather than
+SAPI's. Every tag it knows acts as it does there, and its quirks come along:
+
+| Tag | What it does |
+|---|---|
+| `<speak>` | Nothing; it need not be there. |
+| `<p>`, `<paragraph>` | The closing tag ends the sentence and starts a paragraph (0.5 s pause). |
+| `<s>`, `<sentence>` | Inside, sentences do not break by themselves; the closing tag ends one. |
+| `<voice>` | Ends the sentence where it opens and where it closes. Switching to another voice is not done (`cep6` says so). |
+| `<sub alias="…">` | The alias is spoken in place of the element's text. |
+| `<br/>` | The same as `<break/>`. |
+| `<audio src="…">` | A file that does not load: its text is spoken, then the sentence ends. A file that loads would be played; `cep6` cannot, says so, and skips the text. |
+| `<cepstral:sfx file="…">` | Ends the sentence on both sides; the effects are not applied (`cep6` says so). |
+| `<break>`, `<prosody>`, `<emphasis>`, `<say-as>`, `<phoneme>`, `<mark>` | As in the table above. |
+
+What else the engine does, and so does `cep6`:
+
+- Tag names are not case-sensitive (`<P>`, `<Prosody>`); attribute names are.
+- A tag it does not know is dropped and its text spoken. SAPI's tags are among
+  those: `<volume level="50">` does nothing here (use `--markup` for SAPI XML).
+- `<` always opens a tag, even in plain text: `3 < 5 and 7 > 2.` is read as
+  "3 > 2." because the tag `< 5 and 7` swallows its words. A bare `&` is fine
+  (`AT&T`); `&amp; &lt; &gt; &quot; &apos;` and `&#38;` / `&#x26;` are
+  decoded; any other `&name;` is dropped.
+- Inside a sentence nothing breaks before a `<phoneme>`, so
+  `Gila: <phoneme …>` is one sentence with a short pause at the colon.
+- A closing tag that matches nothing open, or not the innermost one, stops
+  the engine: only the sentences finished before it are spoken. `Hello </p>
+  world.` gives an empty file, and `cep6` prints the engine's message.
+- Past 500 words without a sentence break, a new sentence starts anyway (this
+  holds for plain text too).
 
 ---
 
@@ -332,7 +371,8 @@ echo "Hello there." | cep6 --ttsvoice speak --voice David --rate 2 --wav --voice
 Here the text is plain: markup is not read (the front ends strip SSML and
 SAPI XML first). `--rate` is SpVoice.Rate (-10 to 10), `--pitch` -10 to 10
 shifts the pitch by 2^(pitch/20), and `--volume` is a percentage. A Spanish
-voice (Miguel) is read with the Spanish front end, as `cep6 text` does.
+voice (Miguel) is read with the Spanish front end and a French one
+(Jean-Pierre) with the French front end, as `cep6 text` does.
 
 **What the installers register.** The Windows setup `.exe` and `.msi`
 install for all users and register every voice the app finds (the bundled
@@ -408,6 +448,16 @@ seven-sentence passage full of numbers, times, dates, abbreviations and
 punctuation comes out with all 761,806 samples equal. Markup is held to the
 same standard; `tests/markup_engine.tsv` holds 148 engine renders covering
 every tag above, and SAPI rate and volume are checked at every level.
+
+Spanish (Miguel) and Canadian French (Jean-Pierre) have their own front ends,
+chosen from the voice's `settings.txt` (`--lang es|fr|en` overrides). Each is
+a port of that language's Cepstral modules and is checked the same way:
+`tests/spanish.rs` replays 169 Miguel renders and `tests/french.rs` 830
+Jean-Pierre renders (`_ref/fr`), covering French elision, liaison (`les
+enfants`, `dix amis`, `huit ans`), the dropped final schwa, and the
+numbers, dates, times, money and abbreviations of Cepstral's French text
+rules, whose readings are not always conventional (71 is `soixante onze`).
+Both front ends read markup as plain text: tags are removed, not acted on.
 
 Things that are deliberately not reproduced:
 
@@ -490,6 +540,7 @@ needed for normal use:
 | `unit <index> <out.wav>` | Render one unit from the database. |
 | `frames <first> <count> <out.wav>` | Render raw frames. |
 | `chain <first_unit> <out.wav>` | Render the units recorded after one another from a starting unit, as they were spoken in the source recording. |
+| `bank <out.wav> [--split DIR] [--jobs N] [--recordings N]` | Extract the whole voice: every source recording, decoded at its recorded pitch periods and unity gain, one after another in `out.wav`. Beside it, `out.recordings.tsv` (each recording's first unit, frames, sample position and length, and unit types) and `out.units.tsv` (each unit's type, recording, frames, sample position and length in `out.wav`, and its `prev`/`next` links). `--split DIR` also writes each recording as `DIR/00000.wav`, …; `--recordings N` stops after the first N. Every recording starts cold, as an utterance does, so the output does not depend on `--jobs`. William: 6,613 recordings, 2:33:44, in under a second. |
 | `say-types "<type> <type> …" <out.wav>` | Render a given unit-type sequence. |
 | `pipeline "pau h eh:1 l ow:1 pau" <out.wav>` | Phones in, audio out, skipping the text front end. |
 | `speak-score <score.txt> <out.wav>` | Render from a score with explicit F0 and durations (`examples/hello.score`). |

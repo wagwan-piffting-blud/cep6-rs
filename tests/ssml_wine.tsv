@@ -1,0 +1,66 @@
+# The engine's renders (William) under Wine through _out/oracle.py, written by
+# _out/markup_wine_hashes.py from _out/en_ssml_plain.txt _out/en_ssml_tags.txt. Do not edit.
+ssml_plain_000	AT&T is a company.	33428	9c00961f46977df7
+ssml_plain_001	Tom & Jerry.	22262	de7862a0b9f57129
+ssml_plain_002	3 < 5 and 7 > 2.	25596	b731192eb9935e1c
+ssml_plain_003	x<y	13328	d3fe7a524f3d3336
+ssml_plain_004	Fish &chips; today.	19184	cfe680d7dfb73e6c
+ssml_plain_005	<unknown>Hello</unknown> world.	21082	b55de8b36f8727f8
+ssml_plain_006	<volume level="50">Hello</volume> world.	21082	b55de8b36f8727f8
+ssml_plain_007	Hello <!-- comment --> world.	21082	b55de8b36f8727f8
+ssml_plain_008	<speak>Hello world.</speak>	21082	b55de8b36f8727f8
+ssml_plain_009	5 <= 6.	14848	c77f6570685ab05a
+ssml_plain_010	"Quoted" and 'single'.	26964	177f5304ab7b773b
+ssml_plain_011	a <b> c	14402	a09471e2649a3d1e
+ssml_plain_012	Hello </p> world.	0	cbf29ce484222325
+ssml_plain_013	Hello <p>world</p> again.	41426	50bb5ee0cc2637dd
+ssml_plain_014	Look: <break time="500ms"/> done.	29040	3507f5e96b25ad00
+ssml_tags_000	Hello </p> world.	0	cbf29ce484222325
+ssml_tags_001	One. Two </p> three.	0	cbf29ce484222325
+ssml_tags_002	One.<break/></p> two.	13642	506cc478fa7d2373
+ssml_tags_003	Hello <p>world</p> again.	41426	50bb5ee0cc2637dd
+ssml_tags_004	<p>First paragraph.</p><p>Second paragraph.</p>	62510	2c2cb1514144e0e9
+ssml_tags_005	<paragraph>One here.</paragraph> Two here.	39134	436d61ba5261b37f
+ssml_tags_006	<s>The cat sat. The dog ran</s> away now.	49402	a7e2a616443df8a8
+ssml_tags_007	<sentence>Mister Smith. Went home</sentence> later.	42574	c5cdcc058ced10f6
+ssml_tags_008	<s>One</s><s>two</s> three.	38616	1e4237c8dbaf5d0d
+ssml_tags_009	Say <sub alias="World Wide Web">WWW</sub> now.	34536	75c692ef0ddad85c
+ssml_tags_010	Say <sub alias='A &amp; B'>AB</sub> now.	25532	d304b0f8c4350b56
+ssml_tags_011	Say <SUB alias="tea">T</SUB> please.	23680	d1f9cee712c543a0
+ssml_tags_012	Line one<br/>line two.	35740	fb94853c7e675fb4
+ssml_tags_013	Wait<br time="500ms"/> here.	27960	01ac776429d15bf1
+ssml_tags_014	<voice name="William">Hello there.</voice> Bye.	32764	113b96d3d7ce6aaf
+ssml_tags_015	Before <voice gender="female">inside</voice> after.	46122	bf1a74a1781f4432
+ssml_tags_016	<speak><voice name="William">Hi.</voice></speak>	18164	4b1a667a713be130
+ssml_tags_017	Play <audio src="nofile.wav">the fallback</audio> now.	37212	4fb183190646112b
+ssml_tags_018	Play <audio src="nofile.wav"/> now.	17400	4d081e6f2cc47342
+ssml_tags_019	<emphasis>Very</emphasis> good.	19434	b699863a87eadd2d
+ssml_tags_020	<EMPHASIS level="strong">Very</EMPHASIS> good.	23520	7d389991ab2aed7c
+ssml_tags_021	<Prosody rate="slow">Slowly</Prosody> done.	24668	61f6c0632c4e46ce
+ssml_tags_022	<prosody RATE="slow">Case</prosody> test.	17594	527d76688d060eb5
+ssml_tags_023	Read <link>http://x.com</link> this.	16100	750fc96df301308e
+ssml_tags_024	<mark name="a">Marked</mark> text.	20478	ba2000448e6fac1c
+ssml_tags_025	Text <mark name="a"/> here.	18596	7ed165daf126d9b2
+ssml_tags_026	Hello <break time="1s">inner</break> world.	23928	b0e514164d0ea506
+ssml_tags_027	Hi </break> there.	15996	adbbe27f117c93b1
+ssml_tags_028	Hi </mark> there.	15996	adbbe27f117c93b1
+ssml_tags_029	Hi </link> there.	15996	adbbe27f117c93b1
+ssml_tags_030	<?xml version="1.0"?><speak version="1.0">Declared.</speak>	19036	27886711610e3beb
+ssml_tags_031	<!DOCTYPE speak>Doc type.	18356	a4368f8f3e2e2ec7
+ssml_tags_032	Hi <!--no space--> there.	15996	adbbe27f117c93b1
+ssml_tags_033	Hi <!-- spaced --> there.	15996	adbbe27f117c93b1
+ssml_tags_034	Hi <!-- open comment there.	14796	7c98d604d2340ad0
+ssml_tags_035	<say-as interpret-as="ordinal">3</say-as> place.	18786	fca605c39988c0f9
+ssml_tags_036	<phoneme ph="h eh l ow"/> empty phoneme.	20414	f75553e230c7e7ba
+ssml_tags_037	<sub alias="x"><phoneme ph="t ah">no</phoneme> leak</sub> here.	22624	d59bf599d7d7231c
+ssml_tags_038	Tom &lt; Jerry &gt; cat.	44550	3fdac266f8484f2e
+ssml_tags_039	It&apos;s &quot;fine&quot;.	21860	85b2cecc34e82a2e
+ssml_tags_040	Rock &#38; roll &#x26; more.	31024	8a5b6aaaea337991
+ssml_tags_041	Price &euro;5.	21364	cdfc9a4707bb1956
+ssml_tags_042	A&;B test.	16764	bb3c0e09e7bfab18
+ssml_tags_043	a > b and c.	32962	2a7c15b7efa0b908
+ssml_tags_044	Fish&chips;today.	17334	9f48860d1e9751b3
+ssml_tags_045	<break time=500ms/> unquoted.	1684	7069c969fd4d6045
+ssml_tags_046	<break time="1s"/>	16000	ca662abe6cef6725
+ssml_tags_047	Say <sub alias="it's">X</sub> ok.	20366	f927f6864f32ccdb
+ssml_tags_048	<cepstral:sfx file="none.sfx">Effects</cepstral:sfx> end.	30330	84061e159f5ab6c5

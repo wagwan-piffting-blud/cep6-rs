@@ -12,7 +12,7 @@ fn words(text: &str, style: DigitStyle) -> Vec<String> {
         .into_iter()
         .filter_map(|t| match t {
             Token::Word(w) => Some(w),
-            Token::Break(..) => None,
+            _ => None,
         })
         .collect()
 }
@@ -122,7 +122,7 @@ fn initialisms_are_spelled_out() {
             .into_iter()
             .filter_map(|x| match x {
                 Token::Word(w) => Some(w),
-                Token::Break(..) => None,
+                _ => None,
             })
             .collect::<Vec<_>>()
             .join(" ")
@@ -149,7 +149,7 @@ fn tokenizer_matches_every_engine_capture() {
                 .into_iter()
                 .filter_map(|t| match t {
                     Token::Word(w) => Some(w),
-                    Token::Break(..) => None,
+                    _ => None,
                 })
                 .collect();
         n += 1;
@@ -208,9 +208,10 @@ fn digit_style_switches_codes_but_not_quantities() {
 #[test]
 fn sentence_ends_are_not_decimals() {
     let t = normalize("It was 2025. Then 3.5 more.", DigitStyle::Cardinal);
-    let s: Vec<String> = t.iter().map(|x| match x {
-        Token::Word(w) => w.clone(),
-        Token::Break(h, _) => (if *h { "|" } else { "," }).to_string(),
+    let s: Vec<String> = t.iter().filter_map(|x| match x {
+        Token::Word(w) => Some(w.clone()),
+        Token::Break(h, _) => Some((if *h { "|" } else { "," }).to_string()),
+        Token::Mark(_) => None,
     }).collect();
     assert_eq!(s.join(" "),
                "it was two thousand twenty five | then three point five more");

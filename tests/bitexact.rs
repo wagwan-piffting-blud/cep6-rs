@@ -118,3 +118,39 @@ fn catalogue_invariants() {
         eprintln!("{name}: {linked} linked unit pairs verified");
     }
 }
+
+#[test]
+fn bank_covers_every_frame_once() {
+    let root = match std::env::var("CEPS_VOICE_ROOT") {
+        Ok(r) => r,
+        Err(_) => return,
+    };
+    for (name, _) in GOLDEN {
+        let dir = std::path::Path::new(&root).join(name);
+        if !dir.join("voice_u.dat").exists() {
+            continue;
+        }
+        let v = Voice::open(&dir).unwrap();
+        let b = ceps::bank::Bank::layout(&v);
+        assert!(b.units.iter().all(|u| u.is_some()), "{name}: a unit no recording reaches");
+        assert_eq!((b.uncovered, b.shared, b.broken_joins), (0, 0, 0), "{name}: frames not covered once");
+        let all: u64 = (0..v.num_sts).map(|i| v.frame_size(i) as u64).sum();
+        assert_eq!(b.samples(), all, "{name}: bank length");
+
+        let ids = 0..b.recordings.len().min(9);
+        let many = b.decode_many(&v, ids.clone(), 4);
+        for (r, pcm) in ids.zip(many) {
+            let rec = &b.recordings[r];
+            assert_eq!(pcm, synth::synth_units(&v, &rec.units), "{name}: recording {r}");
+            assert_eq!(pcm.len() as u64, rec.samples, "{name}: recording {r} length");
+            let u = rec.units[rec.units.len() / 2];
+            let s = b.units[u].as_ref().unwrap();
+            let x = v.unit(u);
+            let one = synth::synth_frames(&v, x.start as usize, x.end as usize);
+            assert_eq!(one.len(), s.samples as usize, "{name}: unit {u} length");
+            assert!(s.sample >= rec.sample && s.sample + s.samples as u64 <= rec.sample + rec.samples,
+                    "{name}: unit {u} outside its recording");
+        }
+        eprintln!("{name}: {} recordings cover {} frames", b.recordings.len(), v.num_sts);
+    }
+}

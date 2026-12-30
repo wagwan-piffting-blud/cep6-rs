@@ -486,6 +486,56 @@ impl CepLex {
         Some(self.phones_at(fallback))
     }
 
+    /// libswift's `lex_lookup_bsearch` over an uncompressed lexicon (French):
+    /// bisect on the word alone, then walk back from the hit for the exact
+    /// `pos` + word key, noting `'0'` entries; failing that, walk the block
+    /// forward from its start, where an exact key returns and every `'0'`
+    /// entry replaces the pick. So the answer is the exact key, else the
+    /// block's last `'0'` entry, else its first. The pack keeps the
+    /// library's entry order, which is not quite sorted (`Ave` sits after
+    /// `avaries`), and the search runs over it as it stands.
+    pub fn lookup_flat(&self, word: &[u8], pos: u8) -> Option<Vec<String>> {
+        let (mut lo, mut hi) = (0usize, self.n_entries);
+        let mut hit = None;
+        while lo < hi {
+            let mid = (lo + hi) / 2;
+            match self.word_at(mid).cmp(word) {
+                std::cmp::Ordering::Equal => {
+                    hit = Some(mid);
+                    break;
+                }
+                std::cmp::Ordering::Greater => hi = mid,
+                std::cmp::Ordering::Less => lo = mid + 1,
+            }
+        }
+        let hit = hit?;
+        let mut best = None;
+        let mut j = hit as isize;
+        while j >= 0 && self.word_at(j as usize) == word {
+            let p = self.pos_at(j as usize);
+            if p == pos {
+                return Some(self.phones_at(j as usize));
+            }
+            if p == b'0' {
+                best = Some(j as usize);
+            }
+            j -= 1;
+        }
+        let first = (j + 1) as usize;
+        let mut best = best.unwrap_or(first);
+        let mut k = first;
+        while k < self.n_entries && self.word_at(k) == word {
+            let p = self.pos_at(k);
+            if p == b'0' {
+                best = k;
+            } else if p == pos {
+                return Some(self.phones_at(k));
+            }
+            k += 1;
+        }
+        Some(self.phones_at(best))
+    }
+
     /// Every entry filed under `word`, as `(pos byte, phones)`. Diagnostic: the
     /// lexicon files homographs by part of speech and `lookup` has to pick one.
     pub fn lookup_all(&self, word: &str) -> Vec<(u8, Vec<String>)> {
@@ -553,11 +603,12 @@ impl CepLex {
     /// nothing, and a phone containing `-` is two phones.
     pub fn lts(&self, word: &str) -> Vec<String> {
         let lower = word.to_lowercase();
-        // map each char to its latin-1 byte, and drop anything with no tree
+        // each char as its latin-1 byte. One with no tree says nothing but
+        // stays in its neighbours' context, as in flite's lts_apply: "'ve" is
+        // `v`, where "ve" is `v i1`
         let codes: Vec<u8> = lower
             .chars()
-            .filter_map(|c| u8::try_from(c as u32).ok())
-            .filter(|b| self.letters.contains(b))
+            .map(|c| u8::try_from(c as u32).unwrap_or(b'?'))
             .collect();
         if codes.is_empty() {
             return Vec::new();
@@ -602,12 +653,29 @@ impl CepLex {
     ///
     /// swift.dll keeps two lexicons: the compressed one this reader decodes, and
     /// an addenda list with `data`/`num_bytes` NULL whose entries live as plain
-    /// C arrays: `_a`, the letter A that `en_exp_letters` produces, and the
-    /// punctuation marks, which reach the lexicon as words when a token is
-    /// nothing else or a `<say-as>` spells one out. These are the engine's own
-    /// answers, captured with `_out/run_lexdump.py`; `"`, `(` and `)` have none.
+    /// C arrays, searched first. They are ceplex_us.dll's 48 at rva 0xd8a0
+    /// (`_out/addenda_dump.py`): `_a`, the letter A that `en_exp_letters`
+    /// produces, the punctuation marks, which reach the lexicon as words when a
+    /// token is nothing else or a `<say-as>` spells one out, a few Latin-1
+    /// symbols, and five words the compressed lexicon lacks. `"`, `(` and `)`
+    /// have no phones; `×` is not here at all and says nothing.
     pub fn addendum(word: &str) -> Option<Vec<String>> {
         let p = match word {
+            "my" => "m ay1",
+            "im" => "ay1 m",
+            "shouldnt" => "sh uh1 d n t",
+            "'s" => "z",
+            "uk" => "j uw1 k ey1",
+            "½" => "w ah1 n h ae1 f",
+            "¢" => "s eh1 n t s",
+            "£" => "p aw1 n d s",
+            "¤" => "j uh1 r ow0",
+            "§" => "s eh1 k sh ah0 n",
+            "©" => "k aa1 p i0 r ay0 t",
+            "°" => "d ih0 g r i1 z",
+            "¼" => "w ah1 n f ao1 r th",
+            "¾" => "th r i1 f ao1 r th s",
+            "÷" => "d ih0 v ay1 d ih0 d b ay1",
             "_a" => "ey1",
             "!" => "eh0 k s k l ah0 m ey1 sh ah0 n p oy1 n t",
             "#" => "h ae1 sh",
